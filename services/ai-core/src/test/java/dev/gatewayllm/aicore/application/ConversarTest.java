@@ -23,11 +23,12 @@ class ConversarTest {
         }
 
         @Override
-        public void responder(Perfil perfil, String instrucoes, String pergunta, Consumer<String> aoReceberTrecho) {
+        public RespostaDoModelo responder(Perfil perfil, String instrucoes, String pergunta, Consumer<String> aoReceberTrecho) {
             perfilRecebido = perfil;
             instrucoesRecebidas = instrucoes;
             perguntaRecebida = pergunta;
             trechos.forEach(aoReceberTrecho);
+            return new RespostaDoModelo("modelo-x", new Uso(12, 3));
         }
     }
 
@@ -50,5 +51,17 @@ class ConversarTest {
         assertThat(modelo.perfilRecebido).isEqualTo(Perfil.GESTOR);
         assertThat(modelo.perguntaRecebida).isEqualTo("qual o limite?");
         assertThat(modelo.instrucoesRecebidas).isEqualTo(Conversar.INSTRUCOES);
+    }
+
+    @Test
+    void deveDevolverOModeloOUsoEAVersaoDoPromptSemFontesNaFase1() {
+        var resultado = new Conversar(new ModeloFake("a")).executar(new Solicitante("s", Perfil.ANALISTA), "p", t -> {});
+
+        assertThat(resultado.modelo()).isEqualTo("modelo-x");
+        assertThat(resultado.uso()).isEqualTo(new Uso(12, 3));
+        assertThat(resultado.versaoDoPrompt()).isEqualTo("chat-v1");
+        assertThat(resultado.fontes()).isEmpty();
+        assertThat(resultado.respondidaSemModelo()).isFalse();
+        assertThat(resultado.servidaDoCache()).isFalse();
     }
 }

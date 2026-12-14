@@ -24,6 +24,7 @@ Com o compose de pé e as variáveis do `.env` da raiz exportadas (`set -a; . ..
 | `LITELLM_KEY_ANALISTA`, `LITELLM_KEY_GESTOR` | (obrigatórias) | Chaves virtuais por perfil |
 | `KEYCLOAK_ISSUER` | `http://localhost:8080/realms/gateway-llm` | `iss` exigido no token |
 | `KEYCLOAK_JWKS_URI` | `<issuer>/protocol/openid-connect/certs` | Onde buscar as chaves públicas |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | `http://localhost:4318` | Collector (traces) |
 | `PORT` | `8090` | Porta HTTP |
 
 ## Pacotes

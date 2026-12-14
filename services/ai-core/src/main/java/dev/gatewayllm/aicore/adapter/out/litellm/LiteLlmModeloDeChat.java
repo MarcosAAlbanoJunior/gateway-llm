@@ -1,10 +1,13 @@
 package dev.gatewayllm.aicore.adapter.out.litellm;
 
 import dev.gatewayllm.aicore.application.ModeloDeChat;
+import dev.gatewayllm.aicore.application.RespostaDoModelo;
+import dev.gatewayllm.aicore.application.Uso;
 import dev.gatewayllm.aicore.domain.Perfil;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.UserMessage;
@@ -44,11 +47,35 @@ public final class LiteLlmModeloDeChat implements ModeloDeChat {
     }
 
     @Override
-    public void responder(Perfil perfil, String instrucoes, String pergunta, Consumer<String> aoReceberTrecho) {
+    public RespostaDoModelo responder(Perfil perfil, String instrucoes, String pergunta, Consumer<String> aoReceberTrecho) {
         var prompt = new Prompt(List.of(new SystemMessage(instrucoes), new UserMessage(pergunta)));
+        var modelo = new AtomicReference<String>();
+        var uso = new AtomicReference<>(new Uso(0, 0));
         clientesPorPerfil.get(perfil).stream(prompt)
-                .doOnNext(resposta -> texto(resposta, aoReceberTrecho))
+                .doOnNext(resposta -> {
+                    texto(resposta, aoReceberTrecho);
+                    metadados(resposta, modelo, uso);
+                })
                 .blockLast();
+        return new RespostaDoModelo(modelo.get(), uso.get());
+    }
+
+    private static void metadados(ChatResponse resposta, AtomicReference<String> modelo, AtomicReference<Uso> uso) {
+        var metadados = resposta.getMetadata();
+        if (metadados == null) {
+            return;
+        }
+        if (metadados.getModel() != null && !metadados.getModel().isBlank()) {
+            modelo.set(metadados.getModel());
+        }
+        var u = metadados.getUsage();
+        if (u != null && u.getTotalTokens() != null && u.getTotalTokens() > 0) {
+            uso.set(new Uso(valor(u.getPromptTokens()), valor(u.getCompletionTokens())));
+        }
+    }
+
+    private static long valor(Integer n) {
+        return n == null ? 0 : n;
     }
 
     private static void texto(ChatResponse resposta, Consumer<String> aoReceberTrecho) {

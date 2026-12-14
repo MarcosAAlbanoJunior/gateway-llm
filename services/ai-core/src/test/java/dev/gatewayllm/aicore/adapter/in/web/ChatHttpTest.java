@@ -3,6 +3,8 @@ package dev.gatewayllm.aicore.adapter.in.web;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.gatewayllm.aicore.application.ModeloDeChat;
+import dev.gatewayllm.aicore.application.RespostaDoModelo;
+import dev.gatewayllm.aicore.application.Uso;
 import dev.gatewayllm.aicore.domain.Perfil;
 import java.io.IOException;
 import java.net.URI;
@@ -16,6 +18,7 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.micrometer.tracing.test.autoconfigure.AutoConfigureTracing;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -23,6 +26,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * {@code POST /chat} de ponta a ponta dentro do ai-core: servidor real, JWT assinado no teste com
@@ -30,7 +35,13 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
  */
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = {"gateway.litellm.chave-analista=sk-teste", "gateway.litellm.chave-gestor=sk-teste"})
+        properties = {
+            "gateway.litellm.chave-analista=sk-teste",
+            "gateway.litellm.chave-gestor=sk-teste",
+            // Tracing ligado, mas sem exportar: o traceId do evento final vem do span da requisição.
+            "management.tracing.export.enabled=false"
+        })
+@AutoConfigureTracing
 class ChatHttpTest {
 
     static final TokensDeTeste TOKENS = new TokensDeTeste();
@@ -53,6 +64,7 @@ class ChatHttpTest {
             return (perfil, instrucoes, pergunta, aoReceberTrecho) -> {
                 PERFIS_CHAMADOS.add(perfil);
                 List.of("Olá", ", ", "mundo").forEach(aoReceberTrecho);
+                return new RespostaDoModelo("chat", new Uso(12, 3));
             };
         }
     }
@@ -75,17 +87,41 @@ class ChatHttpTest {
     }
 
     @Test
-    void deveResponderEmSseComOsDeltasEmOrdemEDoneNoFim() throws Exception {
+    void deveResponderEmSseComOsDeltasEmOrdemEOEventoFinalNoFim() throws Exception {
         var resposta = postarChat(TOKENS.comPapeis("default-roles-gateway-llm", "analista"));
 
         assertThat(resposta.statusCode()).isEqualTo(200);
         assertThat(resposta.headers().firstValue("Content-Type")).hasValueSatisfying(ct -> assertThat(ct).startsWith("text/event-stream"));
-        assertThat(EventosSse.ler(resposta.body())).containsExactly(
-                new EventosSse.Evento("delta", "{\"text\":\"Olá\"}"),
-                new EventosSse.Evento("delta", "{\"text\":\", \"}"),
-                new EventosSse.Evento("delta", "{\"text\":\"mundo\"}"),
-                new EventosSse.Evento("done", "{}"));
+        var eventos = EventosSse.ler(resposta.body());
+        assertThat(eventos).extracting(EventosSse.Evento::nome).containsExactly("delta", "delta", "delta", "final");
+        assertThat(eventos.subList(0, 3)).extracting(EventosSse.Evento::dados).containsExactly(
+                "{\"text\":\"Olá\"}", "{\"text\":\", \"}", "{\"text\":\"mundo\"}");
         assertThat(PERFIS_CHAMADOS).contains(Perfil.ANALISTA);
+    }
+
+    /**
+     * Teste de contrato do evento final (§5.3): nomes, tipos e presença de cada campo são os de
+     * {@code contrato/evento-final.json}, o mesmo arquivo que o teste do tipo TypeScript em apps/web
+     * lê. Só o {@code traceId} muda a cada requisição: confere o formato e compara o resto.
+     */
+    @Test
+    void deveTerminarComOEventoFinalDoContrato() throws Exception {
+        var resposta = postarChat(TOKENS.comPapeis("analista"));
+        var finais = EventosSse.ler(resposta.body()).stream().filter(e -> e.nome().equals("final")).toList();
+        assertThat(finais).hasSize(1);
+
+        JsonMapper json = JsonMapper.builder().build();
+        ObjectNode recebido = (ObjectNode) json.readTree(finais.getFirst().dados());
+        ObjectNode contrato;
+        try (var arquivo = getClass().getResourceAsStream("/contrato/evento-final.json")) {
+            contrato = (ObjectNode) json.readTree(arquivo);
+        }
+
+        assertThat(recebido.get("traceId").isString()).isTrue();
+        assertThat(recebido.get("traceId").asString()).matches("[0-9a-f]{32}").isNotEqualTo("0".repeat(32));
+        recebido.remove("traceId");
+        contrato.remove("traceId");
+        assertThat(recebido).isEqualTo(contrato);
     }
 
     @Test

@@ -30,7 +30,11 @@ it('mostra a resposta crescendo conforme os deltas chegam', async () => {
 
   sse.liberar('event:delta\ndata:{"text":"O limite"}\n\n');
   expect(await screen.findByText('O limite')).toBeDefined();
-  sse.liberar('event:delta\ndata:{"text":" é 100."}\n\nevent:done\ndata:{}\n\n');
+  sse.liberar('event:delta\ndata:{"text":" é 100."}\n\n');
+  sse.liberar(`event:final\ndata:${JSON.stringify({
+    traceId: 'a'.repeat(32), model: 'chat', promptVersion: 'chat-v1', usage: { inputTokens: 1, outputTokens: 2 },
+    sources: [], answeredWithoutModel: false, servedFromCache: false,
+  })}\n\n`);
   sse.fechar();
   expect(await screen.findByText('O limite é 100.')).toBeDefined();
 

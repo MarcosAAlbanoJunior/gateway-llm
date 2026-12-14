@@ -28,7 +28,13 @@ Antes de mudar algo, leia `docs/SPEC.md` (o quê e o roteiro por fases) e o índ
   `npm run build -w apps/web && npm start` (BFF na 3000, servindo o build do web).
 - Ponta a ponta: `infra/chat-e2e.sh [analista|gestor] ["pergunta"]` faz o login pelo formulário do
   Keycloak e imprime o SSE de `POST /api/chat`.
-- Eventos do `POST /chat`: `delta` com `{"text": ...}` por trecho e `done` no fim.
+- Eventos do `POST /chat`: `delta` com `{"text": ...}` por trecho e `final` (§5.3) no fim. O JSON do
+  `final` é contrato: `services/ai-core/src/test/resources/contrato/evento-final.json`, conferido
+  pelo `ChatHttpTest` e pelo `apps/web/src/contrato.test.ts`. Mudou o formato? Mude o arquivo e os
+  dois lados juntos.
+- O ai-core exporta traces por OTLP (`OTEL_EXPORTER_OTLP_ENDPOINT`, padrão `localhost:4318`), e o
+  `traceId` do evento final é o do span da requisição. Spans próprios e propagação a partir do BFF
+  são da Fase 3.
 
 ## Regras
 

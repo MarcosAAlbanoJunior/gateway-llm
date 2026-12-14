@@ -1,6 +1,7 @@
 package dev.gatewayllm.aicore.application;
 
 import dev.gatewayllm.aicore.domain.Solicitante;
+import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
 
@@ -19,7 +20,8 @@ public final class Conversar {
         this.modelo = Objects.requireNonNull(modelo);
     }
 
-    public void executar(Solicitante solicitante, String pergunta, Consumer<String> aoReceberTrecho) {
-        modelo.responder(solicitante.perfil(), INSTRUCOES, pergunta, aoReceberTrecho);
+    public ResultadoDaConversa executar(Solicitante solicitante, String pergunta, Consumer<String> aoReceberTrecho) {
+        RespostaDoModelo resposta = modelo.responder(solicitante.perfil(), INSTRUCOES, pergunta, aoReceberTrecho);
+        return new ResultadoDaConversa(resposta.modelo(), VERSAO_DO_PROMPT, resposta.uso(), List.of(), false, false);
     }
 }

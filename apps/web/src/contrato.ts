@@ -1,0 +1,60 @@
+/**
+ * Evento final do POST /chat (docs/SPEC.md §5.3). O ai-core fixa este JSON num teste de contrato
+ * (services/ai-core/src/test/resources/contrato/evento-final.json); este tipo o espelha (ADR-0013).
+ */
+export interface EventoFinal {
+  traceId: string;
+  model: string;
+  promptVersion: string;
+  usage: { inputTokens: number; outputTokens: number };
+  sources: Fonte[];
+  answeredWithoutModel: boolean;
+  servedFromCache: boolean;
+}
+
+/** Trecho de documento usado na resposta. Vazio até a Fase 2. */
+export interface Fonte {
+  documentId: string;
+  title: string;
+  chunkIndex: number;
+  score: number;
+  excerpt: string;
+}
+
+type Tipo = 'string' | 'number' | 'boolean';
+
+function campo(objeto: Record<string, unknown>, nome: string, tipo: Tipo, onde = ''): void {
+  if (typeof objeto[nome] !== tipo) {
+    throw new Error(`evento final inválido: ${onde}${nome} deveria ser ${tipo}`);
+  }
+}
+
+function objeto(valor: unknown, onde: string): Record<string, unknown> {
+  if (typeof valor !== 'object' || valor === null || Array.isArray(valor)) {
+    throw new Error(`evento final inválido: ${onde} deveria ser objeto`);
+  }
+  return valor as Record<string, unknown>;
+}
+
+/** Lê o `data` do evento `final`, conferindo cada campo do contrato. */
+export function decodificarEventoFinal(dados: string): EventoFinal {
+  const e = objeto(JSON.parse(dados), 'evento');
+  campo(e, 'traceId', 'string');
+  campo(e, 'model', 'string');
+  campo(e, 'promptVersion', 'string');
+  const usage = objeto(e.usage, 'usage');
+  campo(usage, 'inputTokens', 'number', 'usage.');
+  campo(usage, 'outputTokens', 'number', 'usage.');
+  if (!Array.isArray(e.sources)) throw new Error('evento final inválido: sources deveria ser lista');
+  e.sources.forEach((s, i) => {
+    const fonte = objeto(s, `sources[${i}]`);
+    campo(fonte, 'documentId', 'string', `sources[${i}].`);
+    campo(fonte, 'title', 'string', `sources[${i}].`);
+    campo(fonte, 'chunkIndex', 'number', `sources[${i}].`);
+    campo(fonte, 'score', 'number', `sources[${i}].`);
+    campo(fonte, 'excerpt', 'string', `sources[${i}].`);
+  });
+  campo(e, 'answeredWithoutModel', 'boolean');
+  campo(e, 'servedFromCache', 'boolean');
+  return e as unknown as EventoFinal;
+}

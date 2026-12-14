@@ -17,3 +17,15 @@ model_list:
 
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY
+
+litellm_settings:
+  # Exporta spans pelo callback OpenTelemetry; destino em OTEL_EXPORTER/OTEL_ENDPOINT (docker-compose).
+  callbacks: ["otel"]
+  # Não exporta conteúdo de mensagens nem de respostas para nenhum callback (ADR-0015).
+  # Sem isto, a v1.108.31 grava o prompt em gen_ai.input.messages e a resposta em
+  # llm.ollama_chat.message nos spans. No callback otel, esta opção força o modo NO_CONTENT e
+  # vale mais que OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT e callback_settings.
+  # Documentação: https://docs.litellm.ai/docs/proxy/logging#redact-messages-response-content
+  # Código da versão: https://github.com/BerriAI/litellm/blob/v1.108.31/litellm/integrations/opentelemetry.py
+  #   (OpenTelemetry._resolve_capture_mode)
+  turn_off_message_logging: true

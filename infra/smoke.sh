@@ -28,6 +28,8 @@ fi
 COMPOSE=(docker compose -f infra/docker-compose.yml)
 LITELLM=http://localhost:4000
 KEYCLOAK=http://localhost:8080
+BFF=http://localhost:3000
+AI_CORE=http://localhost:8090
 GRAFANA=http://localhost:3001
 TEMPO_API="$GRAFANA/api/datasources/proxy/uid/tempo/api"
 # O Tempo leva uns 30 s para tornar um trace pesquisável.
@@ -155,6 +157,21 @@ elif grep -q "$marcador" <<<"$trace"; then
   falhou "trace do LiteLLM sem conteúdo" "o marcador do prompt aparece no trace $trace_id"
 else
   passou "trace do LiteLLM no Tempo, sem conteúdo de mensagem"
+fi
+
+# 7. BFF e ai-core (Fase 1): de pé, recusando quem não tem sessão ou token.
+status=$(curl -s -o /dev/null -w '%{http_code}' "$BFF/")
+if [[ $status == 200 ]]; then passou "web servido pelo BFF"; else falhou "web servido pelo BFF" "HTTP $status em /"; fi
+status=$(curl -s -o /dev/null -w '%{http_code}' "$BFF/api/me")
+if [[ $status == 401 ]]; then passou "BFF recusa /api sem sessão"; else falhou "BFF recusa /api sem sessão" "HTTP $status em /api/me"; fi
+status=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$AI_CORE/chat" -H 'Content-Type: application/json' -d '{"question":"oi"}')
+if [[ $status == 401 ]]; then passou "ai-core recusa /chat sem token"; else falhou "ai-core recusa /chat sem token" "HTTP $status"; fi
+
+# 8. Ponta a ponta: login do analista no Keycloak, pergunta pelo BFF e evento final no stream.
+if saida=$(infra/chat-e2e.sh analista "Responda apenas: ok" 2>&1) && grep -q '^event: *final' <<<"$saida"; then
+  passou "login e chat do analista pelo BFF"
+else
+  falhou "login e chat do analista pelo BFF" "$(tail -1 <<<"$saida")"
 fi
 
 if ((${#falhas[@]})); then

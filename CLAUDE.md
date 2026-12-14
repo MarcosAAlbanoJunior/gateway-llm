@@ -3,7 +3,7 @@
 Antes de mudar algo, leia `docs/SPEC.md` (o quê e o roteiro por fases) e o índice
 `docs/adr/README.md`. Não reabra decisão registrada em ADR: proponha um ADR novo.
 
-## Ambiente local (Fase 0)
+## Ambiente local
 
 - Ferramentas: `mise install` (Node de `.node-version`, ADR-0002). Versão de Node só muda no
   `.node-version`.
@@ -23,9 +23,14 @@ Antes de mudar algo, leia `docs/SPEC.md` (o quê e o roteiro por fases) e o índ
   TIA: `./mvnw -q test -Dtest='<Classe>Test'`.
 - Gate do web e do BFF: `npm ci && npm test && npm run build` na raiz. O `build` do BFF é só o
   typecheck: o Node 26 roda o TypeScript direto. TIA: `npm test -w apps/bff` ou `npm test -w apps/web`.
-- Rodar no host, contra o compose: `set -a; . ./.env; set +a`, depois
-  `(cd services/ai-core && ./mvnw spring-boot:run)` (porta 8090) e, em outro terminal,
-  `npm run build -w apps/web && npm start` (BFF na 3000, servindo o build do web).
+- O compose sobe ai-core e BFF (com o web) a partir do código: depois de mudar um módulo,
+  `docker compose -f infra/docker-compose.yml up -d --wait --build`. O smoke faz login e chat de ponta
+  a ponta.
+- Rodar um módulo no host: pare o serviço no compose (`docker compose -f infra/docker-compose.yml stop
+  bff`), exporte o `.env` (`set -a; . ./.env; set +a`) e rode `(cd services/ai-core && ./mvnw
+  spring-boot:run)` ou `npm run build -w apps/web && npm start`. As portas são as mesmas.
+- O `iss` dos tokens é sempre `http://localhost:8080/...` (`KC_HOSTNAME`); dentro do compose o
+  Keycloak é `keycloak:8080` para discovery, token e JWKS. Não troque um pelo outro.
 - Ponta a ponta: `infra/chat-e2e.sh [analista|gestor] ["pergunta"]` faz o login pelo formulário do
   Keycloak e imprime o SSE de `POST /api/chat`.
 - Eventos do `POST /chat`: `delta` com `{"text": ...}` por trecho e `final` (§5.3) no fim. O JSON do

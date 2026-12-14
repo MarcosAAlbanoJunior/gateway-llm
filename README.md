@@ -24,22 +24,22 @@ Na primeira subida, o serviço `ollama-init` baixa os modelos de chat e de embed
 Para derrubar: `docker compose -f infra/docker-compose.yml down`. Os dados ficam nos volumes;
 `down -v` apaga tudo, inclusive os modelos baixados.
 
-## Chat no host (Fase 1)
+## Chat (Fase 1)
 
-Com o ambiente de pé, o `.env` exportado (`set -a; . ./.env; set +a`) e o Node 26 no `PATH`:
+O `up` também constrói e sobe o ai-core e o BFF (o primeiro build baixa as dependências do Maven e
+do npm). Abra http://localhost:3000, entre como `analista` ou `gestor` e pergunte. Pelo terminal:
+`infra/chat-e2e.sh analista "sua pergunta"`. Depois de mudar código do ai-core, do BFF ou do web:
+`docker compose -f infra/docker-compose.yml up -d --wait --build`.
 
-```sh
-(cd services/ai-core && ./mvnw spring-boot:run)    # ai-core na 8090
-npm ci && npm run build -w apps/web && npm start   # BFF na 3000, servindo o web
-```
-
-Abra http://localhost:3000, clique em Entrar e use `analista` ou `gestor`. Pelo terminal:
-`infra/chat-e2e.sh analista "sua pergunta"`.
+Para desenvolver um módulo fora do container, veja o README dele (`services/ai-core`, `apps/bff`,
+`apps/web`): pare o serviço correspondente no compose e rode o módulo no host, nas mesmas portas.
 
 ## Serviços e portas
 
 | Serviço | URL no host | Para quê |
 |---|---|---|
+| Web e BFF | http://localhost:3000 | Tela de chat, login e `/api` |
+| ai-core | http://localhost:8090 | `POST /chat` (exige JWT do Keycloak) |
 | LiteLLM | http://localhost:4000 | Gateway de LLM, API compatível com OpenAI (modelos `chat` e `embedding`) |
 | Keycloak | http://localhost:8080 | OIDC; realm `gateway-llm`, admin em `/admin` (usuário `admin`) |
 | Grafana | http://localhost:3001 | Traces (Tempo) e métricas (Prometheus); usuário `admin` |
@@ -48,8 +48,7 @@ Abra http://localhost:3000, clique em Entrar e use `analista` ou `gestor`. Pelo 
 | PostgreSQL + pgvector | localhost:5432 | Bancos `aicore` e `litellm`, cada um com o próprio usuário |
 
 As portas são publicadas só em `127.0.0.1`, para não expor os serviços à rede local. Ollama e
-Tempo só são acessíveis dentro da rede do Compose. A porta 3000 do host fica livre para
-o BFF (Fase 1).
+Tempo só são acessíveis dentro da rede do Compose.
 
 As senhas estão no `.env`. Usuários de teste do Keycloak: `analista` e `gestor`, com as senhas
 `KC_ANALISTA_PASSWORD` e `KC_GESTOR_PASSWORD`.

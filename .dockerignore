@@ -1,0 +1,8 @@
+# Contexto da imagem do BFF (raiz do repo): só o que o Dockerfile copia importa.
+.git
+.env
+**/node_modules
+apps/web/dist
+services/
+infra/
+docs/

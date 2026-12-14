@@ -14,7 +14,8 @@ npm start                    # na raiz; porta 3000
 | Variável | Padrão | Para quê |
 |---|---|---|
 | `KC_BFF_CLIENT_SECRET` | (obrigatória) | Segredo do cliente `bff` |
-| `KEYCLOAK_ISSUER` | `http://localhost:8080/realms/gateway-llm` | Discovery do OIDC |
+| `KEYCLOAK_ISSUER` | `http://localhost:8080/realms/gateway-llm` | Emissor esperado (e discovery, se não houver a próxima) |
+| `KEYCLOAK_DISCOVERY_URL` | (vazia) | Discovery por outro host, como `keycloak:8080` no compose |
 | `BFF_URL_PUBLICA` | `http://localhost:3000` | Origem pública; o callback é `/api/auth/callback` |
 | `AI_CORE_URL` | `http://localhost:8090` | ai-core |
 | `WEB_DIST` | `../web/dist` | Build do web servido em `/` |

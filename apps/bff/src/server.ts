@@ -17,6 +17,7 @@ const oidc = await criarOidc({
   clientSecret: exigir('KC_BFF_CLIENT_SECRET'),
   redirectUri: new URL('/api/auth/callback', urlPublica).href,
   postLogoutRedirectUri: new URL('/', urlPublica).href,
+  urlDeDescoberta: process.env.KEYCLOAK_DISCOVERY_URL,
 });
 
 const app = await construirApp({

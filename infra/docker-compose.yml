@@ -118,6 +118,11 @@ services:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?defina KEYCLOAK_ADMIN_PASSWORD no .env}
       KC_HEALTH_ENABLED: "true"
+      # O emissor dos tokens é sempre localhost:8080, a URL que o browser usa. Quem está na rede do
+      # compose (bff, ai-core) chama keycloak:8080 e recebe os endpoints de backchannel (token,
+      # JWKS) nesse host, mas o iss continua localhost:8080.
+      KC_HOSTNAME: http://localhost:8080
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
       # Placeholders resolvidos na importação do realm.
       KC_BFF_CLIENT_SECRET: ${KC_BFF_CLIENT_SECRET:?defina KC_BFF_CLIENT_SECRET no .env}
       KC_BFF_REDIRECT_URI: ${KC_BFF_REDIRECT_URI:?defina KC_BFF_REDIRECT_URI no .env}
@@ -139,6 +144,67 @@ services:
       interval: 5s
       timeout: 5s
       retries: 60
+
+  # Núcleo de IA (Fase 1): POST /chat, valida o JWT e chama o LiteLLM com a chave do perfil.
+  ai-core:
+    build: ../services/ai-core
+    image: gateway-llm/ai-core:dev
+    environment:
+      LITELLM_URL: http://litellm:4000
+      # Só as chaves de perfil; nunca a master key (ADR-0014).
+      LITELLM_KEY_ANALISTA: ${LITELLM_KEY_ANALISTA:?defina LITELLM_KEY_ANALISTA no .env}
+      LITELLM_KEY_GESTOR: ${LITELLM_KEY_GESTOR:?defina LITELLM_KEY_GESTOR no .env}
+      KEYCLOAK_ISSUER: http://localhost:8080/realms/gateway-llm
+      KEYCLOAK_JWKS_URI: http://keycloak:8080/realms/gateway-llm/protocol/openid-connect/certs
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+    ports:
+      - "127.0.0.1:8090:8090"
+    healthcheck:
+      # O sh da imagem é o dash, sem /dev/tcp; o bash tem.
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/8090 &&
+          printf 'GET /actuator/health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          grep -q '"UP"' <&3
+      interval: 5s
+      timeout: 5s
+      retries: 60
+    depends_on:
+      litellm-keys:
+        condition: service_completed_successfully
+      keycloak:
+        condition: service_healthy
+      otel-collector:
+        condition: service_healthy
+
+  # BFF com o build do web (ADR-0013), em http://localhost:3000.
+  bff:
+    build:
+      context: ..
+      dockerfile: apps/bff/Dockerfile
+    image: gateway-llm/bff:dev
+    environment:
+      KC_BFF_CLIENT_SECRET: ${KC_BFF_CLIENT_SECRET:?defina KC_BFF_CLIENT_SECRET no .env}
+      # Discovery por dentro da rede; o emissor esperado é o público (KC_HOSTNAME do keycloak).
+      KEYCLOAK_ISSUER: http://localhost:8080/realms/gateway-llm
+      KEYCLOAK_DISCOVERY_URL: http://keycloak:8080/realms/gateway-llm/.well-known/openid-configuration
+      BFF_URL_PUBLICA: http://localhost:3000
+      AI_CORE_URL: http://ai-core:8090
+    ports:
+      - "127.0.0.1:3000:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    depends_on:
+      keycloak:
+        condition: service_healthy
+      ai-core:
+        condition: service_healthy
 
   otel-collector:
     build: ./otel-collector

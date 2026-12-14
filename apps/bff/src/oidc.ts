@@ -20,19 +20,23 @@ export interface ConfigOidc {
   redirectUri: string;
   /** Para onde o Keycloak volta depois do logout; precisa estar no realm. */
   postLogoutRedirectUri: string;
+  /**
+   * Discovery num host diferente do emissor, como dentro do compose (keycloak:8080, enquanto o
+   * emissor é localhost:8080). O emissor do documento ainda precisa ser {@link emissor}.
+   */
+  urlDeDescoberta?: string;
 }
 
 /** Cliente confidential do Keycloak, Authorization Code + PKCE (ADR-0008). */
 export async function criarOidc(cfg: ConfigOidc): Promise<Oidc> {
   const emissor = new URL(cfg.emissor);
-  const config = await client.discovery(
-    emissor,
-    cfg.clientId,
-    cfg.clientSecret,
-    undefined,
-    // Keycloak local em http; em produção o emissor seria https.
-    emissor.protocol === 'http:' ? { execute: [client.allowInsecureRequests] } : undefined,
-  );
+  const config = cfg.urlDeDescoberta
+    ? await configuracaoPorDescobertaInterna(cfg)
+    : await client.discovery(emissor, cfg.clientId, cfg.clientSecret);
+  // Keycloak local em http; em produção seria https.
+  if (emissor.protocol === 'http:' || new URL(cfg.urlDeDescoberta ?? cfg.emissor).protocol === 'http:') {
+    client.allowInsecureRequests(config);
+  }
 
   return {
     async iniciarLogin() {
@@ -66,6 +70,22 @@ export async function criarOidc(cfg: ConfigOidc): Promise<Oidc> {
       return client.buildEndSessionUrl(config, parametros).href;
     },
   };
+}
+
+/**
+ * O client.discovery exige que o emissor seja o host consultado. Aqui o documento vem do host
+ * interno, e o emissor (o iss dos tokens) é o público: confere à mão e monta a configuração.
+ */
+async function configuracaoPorDescobertaInterna(cfg: ConfigOidc): Promise<client.Configuration> {
+  const resposta = await fetch(cfg.urlDeDescoberta!);
+  if (!resposta.ok) {
+    throw new Error(`discovery do OIDC respondeu ${resposta.status}`);
+  }
+  const metadados = (await resposta.json()) as client.ServerMetadata;
+  if (metadados.issuer !== cfg.emissor) {
+    throw new Error(`emissor inesperado na discovery: ${metadados.issuer} (esperado ${cfg.emissor})`);
+  }
+  return new client.Configuration(metadados, cfg.clientId, cfg.clientSecret);
 }
 
 const PERFIS = ['analista', 'gestor'];

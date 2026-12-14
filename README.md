@@ -1,1 +1,71 @@
 # gateway-llm
+
+Plataforma interna de IA em miniatura, para estudo: um assistente com RAG sobre documentos
+internos, com toda chamada a modelo passando pelo LiteLLM, login real com Keycloak, acesso por
+perfil na busca e OpenTelemetry de ponta a ponta.
+
+- O que o sistema faz e o roteiro por fases: [`docs/SPEC.md`](docs/SPEC.md)
+- Decisões de arquitetura: [`docs/adr/`](docs/adr/README.md)
+
+## Subir o ambiente local
+
+Requer Docker com Compose v2, [mise](https://mise.jdx.dev), `curl`, `jq` e `openssl`.
+
+```sh
+mise install                                     # versões fixadas no repo (ADR-0002)
+cp .env.example .env                             # depois troque cada "troque-me" (o smoke recusa)
+docker compose -f infra/docker-compose.yml up -d --wait
+infra/smoke.sh                                   # confere cada serviço; sai com 0 se tudo passar
+```
+
+Na primeira subida, o serviço `ollama-init` baixa os modelos de chat e de embedding (cerca de
+1,6 GB com os modelos padrão), e o `--wait` só volta depois disso. O Ollama roda em CPU.
+
+Para derrubar: `docker compose -f infra/docker-compose.yml down`. Os dados ficam nos volumes;
+`down -v` apaga tudo, inclusive os modelos baixados.
+
+## Serviços e portas
+
+| Serviço | URL no host | Para quê |
+|---|---|---|
+| LiteLLM | http://localhost:4000 | Gateway de LLM, API compatível com OpenAI (modelos `chat` e `embedding`) |
+| Keycloak | http://localhost:8080 | OIDC; realm `gateway-llm`, admin em `/admin` (usuário `admin`) |
+| Grafana | http://localhost:3001 | Traces (Tempo) e métricas (Prometheus); usuário `admin` |
+| Prometheus | http://localhost:9090 | Métricas |
+| OTel Collector | localhost:4317 (gRPC), localhost:4318 (HTTP) | Recebe OTLP de todos os módulos |
+| PostgreSQL + pgvector | localhost:5432 | Bancos `aicore` e `litellm`, cada um com o próprio usuário |
+
+As portas são publicadas só em `127.0.0.1`, para não expor os serviços à rede local. Ollama e
+Tempo só são acessíveis dentro da rede do Compose. A porta 3000 do host fica livre para
+o BFF (Fase 1).
+
+As senhas estão no `.env`. Usuários de teste do Keycloak: `analista` e `gestor`, com as senhas
+`KC_ANALISTA_PASSWORD` e `KC_GESTOR_PASSWORD`.
+
+Exemplo de chamada ao LiteLLM:
+
+```sh
+set -a; . ./.env; set +a
+curl -s localhost:4000/v1/chat/completions -H "Authorization: Bearer $LITELLM_MASTER_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"chat","messages":[{"role":"user","content":"diga oi"}]}'
+```
+
+## Configuração
+
+- `.env` (fora do git) guarda segredos e os modelos do Ollama (`CHAT_MODEL`, `EMBEDDING_MODEL`).
+  `infra/.env` é um symlink para ele, porque o Compose lê o `.env` da pasta do arquivo do compose.
+- As senhas do PostgreSQL só valem na primeira subida com o volume vazio. Para trocá-las depois,
+  apague o volume `gateway-llm_postgres-data`.
+- O Keycloak roda em modo dev, sem banco: o realm de `infra/keycloak/` é importado a cada subida,
+  com os segredos do `.env`.
+- Trocar o `EMBEDDING_MODEL` muda a dimensão do vetor (768 com `nomic-embed-text`), que fixa a
+  coluna do pgvector.
+
+## Estrutura
+
+```
+gateway/litellm/   config.yaml do LiteLLM
+infra/             docker-compose.yml, smoke.sh e a configuração de cada serviço
+docs/              spec, ADRs e pesquisas
+```

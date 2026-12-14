@@ -1,11 +1,16 @@
-import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import App from './App.tsx';
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
 });
+
+const FINAL = `event:final\ndata:${JSON.stringify({
+  traceId: 'a'.repeat(32), model: 'chat', promptVersion: 'chat-v1', usage: { inputTokens: 1, outputTokens: 2 },
+  sources: [], answeredWithoutModel: false, servedFromCache: false,
+})}\n\n`;
 
 /** Resposta SSE cujos pedaços só saem quando o teste chama liberar(). */
 function respostaControlada() {
@@ -15,31 +20,150 @@ function respostaControlada() {
   return {
     resposta: new Response(corpo, { status: 200, headers: { 'content-type': 'text/event-stream' } }),
     liberar: (texto: string) => controle.enqueue(codificador.encode(texto)),
+    falhar: () => controle.error(new Error('conexão caiu')),
     fechar: () => controle.close(),
   };
 }
 
-it('mostra a resposta crescendo conforme os deltas chegam', async () => {
-  const sse = respostaControlada();
-  const fetchFalso = vi.fn().mockResolvedValue(sse.resposta);
-  vi.stubGlobal('fetch', fetchFalso);
-  render(<App />);
+const json = (corpo: unknown, status = 200) =>
+  new Response(JSON.stringify(corpo), { status, headers: { 'content-type': 'application/json' } });
 
-  fireEvent.change(screen.getByLabelText('Pergunta'), { target: { value: 'qual o limite?' } });
+/** fetch falso: /api/me responde o usuário; cada POST /api/chat consome a próxima resposta da fila. */
+function fetchFalso(...respostasDoChat: Response[]) {
+  const fila = [...respostasDoChat];
+  const falso = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url === '/api/me') return json({ nome: 'analista', perfil: 'analista' });
+    if (url === '/api/auth/logout' && init?.method === 'POST') return json({ redirectTo: 'http://kc/logout' });
+    if (url === '/api/chat') return fila.shift() ?? json({ error: 'sem resposta' }, 500);
+    throw new Error(`fetch inesperado: ${url}`);
+  });
+  vi.stubGlobal('fetch', falso);
+  return falso;
+}
+
+async function renderizar() {
+  const navegar = vi.fn();
+  render(<App navegar={navegar} />);
+  await screen.findByText(/analista/);
+  return navegar;
+}
+
+function perguntar(texto: string) {
+  fireEvent.change(screen.getByLabelText('Pergunta'), { target: { value: texto } });
   fireEvent.click(screen.getByRole('button', { name: 'Perguntar' }));
+}
 
-  sse.liberar('event:delta\ndata:{"text":"O limite"}\n\n');
-  expect(await screen.findByText('O limite')).toBeDefined();
-  sse.liberar('event:delta\ndata:{"text":" é 100."}\n\n');
-  sse.liberar(`event:final\ndata:${JSON.stringify({
-    traceId: 'a'.repeat(32), model: 'chat', promptVersion: 'chat-v1', usage: { inputTokens: 1, outputTokens: 2 },
-    sources: [], answeredWithoutModel: false, servedFromCache: false,
-  })}\n\n`);
-  sse.fechar();
-  expect(await screen.findByText('O limite é 100.')).toBeDefined();
+describe('tela de chat', () => {
+  it('mostra a resposta crescendo conforme os deltas chegam', async () => {
+    const sse = respostaControlada();
+    const falso = fetchFalso(sse.resposta);
+    await renderizar();
 
-  expect(fetchFalso).toHaveBeenCalledWith('/api/chat', expect.objectContaining({
-    method: 'POST',
-    body: JSON.stringify({ question: 'qual o limite?' }),
-  }));
+    perguntar('qual o limite?');
+    sse.liberar('event:delta\ndata:{"text":"O limite"}\n\n');
+    expect(await screen.findByText('O limite')).toBeDefined();
+    sse.liberar('event:delta\ndata:{"text":" é 100."}\n\n');
+    sse.liberar(FINAL);
+    sse.fechar();
+    expect(await screen.findByText('O limite é 100.')).toBeDefined();
+
+    expect(falso).toHaveBeenCalledWith('/api/chat', expect.objectContaining({
+      method: 'POST',
+      body: JSON.stringify({ question: 'qual o limite?' }),
+    }));
+  });
+
+  it('mantém o histórico das perguntas e respostas em ordem', async () => {
+    const primeira = respostaControlada();
+    const segunda = respostaControlada();
+    fetchFalso(primeira.resposta, segunda.resposta);
+    await renderizar();
+
+    perguntar('pergunta 1');
+    primeira.liberar('event:delta\ndata:{"text":"resposta 1"}\n\n' + FINAL);
+    primeira.fechar();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Perguntar' })).toHaveProperty('disabled', false));
+    perguntar('pergunta 2');
+    segunda.liberar('event:delta\ndata:{"text":"resposta 2"}\n\n' + FINAL);
+    segunda.fechar();
+    await screen.findByText('resposta 2');
+
+    const textos = screen.getAllByRole('listitem').map((item) => item.textContent);
+    expect(textos).toEqual([
+      expect.stringMatching(/pergunta 1.*resposta 1/),
+      expect.stringMatching(/pergunta 2.*resposta 2/),
+    ]);
+  });
+
+  it('desabilita o envio enquanto a resposta chega e reabilita no evento final', async () => {
+    const sse = respostaControlada();
+    fetchFalso(sse.resposta);
+    await renderizar();
+    const botao = screen.getByRole('button', { name: 'Perguntar' });
+
+    perguntar('oi');
+    await waitFor(() => expect(botao).toHaveProperty('disabled', true));
+    sse.liberar('event:delta\ndata:{"text":"olá"}\n\n');
+    await screen.findByText('olá');
+    expect(botao).toHaveProperty('disabled', true);
+    sse.liberar(FINAL);
+    sse.fechar();
+
+    await waitFor(() => expect(botao).toHaveProperty('disabled', false));
+  });
+
+  it('mostra erro na resposta quando o stream termina sem evento final, e deixa perguntar de novo', async () => {
+    const sse = respostaControlada();
+    fetchFalso(sse.resposta);
+    await renderizar();
+
+    perguntar('oi');
+    sse.liberar('event:delta\ndata:{"text":"meia resp"}\n\n');
+    await screen.findByText('meia resp');
+    sse.fechar();
+
+    const item = (await screen.findByRole('alert')).closest('li')!;
+    expect(within(item).getByText(/oi/)).toBeDefined();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Perguntar' })).toHaveProperty('disabled', false));
+  });
+
+  it('mostra erro quando a conexão cai no meio da resposta', async () => {
+    const sse = respostaControlada();
+    fetchFalso(sse.resposta);
+    await renderizar();
+
+    perguntar('oi');
+    sse.falhar();
+
+    expect(await screen.findByRole('alert')).toBeDefined();
+  });
+
+  it('manda para o login do BFF quando /api/me responde 401', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json({ error: 'sem_sessao' }, 401)));
+    const navegar = vi.fn();
+
+    render(<App navegar={navegar} />);
+
+    await waitFor(() => expect(navegar).toHaveBeenCalledWith('/api/auth/login'));
+  });
+
+  it('manda para o login do BFF quando o chat responde 401', async () => {
+    fetchFalso(json({ error: 'sem_sessao' }, 401));
+    const navegar = await renderizar();
+
+    perguntar('oi');
+
+    await waitFor(() => expect(navegar).toHaveBeenCalledWith('/api/auth/login'));
+  });
+
+  it('mostra o usuário logado e sai pelo end-session do Keycloak', async () => {
+    const falso = fetchFalso();
+    const navegar = await renderizar();
+
+    expect(screen.getByText('analista (analista)')).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Sair' }));
+
+    await waitFor(() => expect(navegar).toHaveBeenCalledWith('http://kc/logout'));
+    expect(falso).toHaveBeenCalledWith('/api/auth/logout', expect.objectContaining({ method: 'POST' }));
+  });
 });

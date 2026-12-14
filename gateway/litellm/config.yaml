@@ -1,0 +1,19 @@
+# Configuração do LiteLLM Proxy (ADR-0003): ponto único de saída para chat e embeddings.
+# Os nomes "chat" e "embedding" são os que os clientes usam; o modelo real vem do .env
+# (CHAT_MODEL e EMBEDDING_MODEL), montado no docker-compose.
+
+model_list:
+  - model_name: chat
+    litellm_params:
+      model: os.environ/LITELLM_CHAT_MODEL
+      api_base: os.environ/OLLAMA_API_BASE
+
+  - model_name: embedding
+    litellm_params:
+      model: os.environ/LITELLM_EMBEDDING_MODEL
+      api_base: os.environ/OLLAMA_API_BASE
+    model_info:
+      mode: embedding
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY

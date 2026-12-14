@@ -1,0 +1,4 @@
+# Segredos locais: só o .env.example vai para o repositório.
+.env
+# infra/.env é um symlink versionado para ../.env, para o Compose ler o .env da raiz.
+!/infra/.env

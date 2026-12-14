@@ -1,0 +1,73 @@
+{
+  "realm": "gateway-llm",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "roles": {
+    "realm": [
+      { "name": "analista", "description": "Perfil analista: grupos publico e analistas (ADR-0010)." },
+      { "name": "gestor", "description": "Perfil gestor: grupos publico, analistas e gestores (ADR-0010)." }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "bff",
+      "name": "BFF do gateway-llm",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${KC_BFF_CLIENT_SECRET}",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["${KC_BFF_REDIRECT_URI}"],
+      "webOrigins": ["+"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "${KC_BFF_POST_LOGOUT_REDIRECT_URI}"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience-ai-core",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "ai-core",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "analista",
+      "enabled": true,
+      "email": "analista@example.com",
+      "emailVerified": true,
+      "firstName": "Usuária",
+      "lastName": "Analista",
+      "credentials": [
+        { "type": "password", "value": "${KC_ANALISTA_PASSWORD}", "temporary": false }
+      ],
+      "realmRoles": ["default-roles-gateway-llm", "analista"]
+    },
+    {
+      "username": "gestor",
+      "enabled": true,
+      "email": "gestor@example.com",
+      "emailVerified": true,
+      "firstName": "Usuário",
+      "lastName": "Gestor",
+      "credentials": [
+        { "type": "password", "value": "${KC_GESTOR_PASSWORD}", "temporary": false }
+      ],
+      "realmRoles": ["default-roles-gateway-llm", "gestor"]
+    }
+  ]
+}

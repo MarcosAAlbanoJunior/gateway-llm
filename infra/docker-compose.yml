@@ -68,6 +68,36 @@ services:
       timeout: 5s
       retries: 30
 
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    # Modo dev com o realm importado de infra/keycloak/ na subida (sem banco persistente).
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?defina KEYCLOAK_ADMIN_PASSWORD no .env}
+      KC_HEALTH_ENABLED: "true"
+      # Placeholders resolvidos na importação do realm.
+      KC_BFF_CLIENT_SECRET: ${KC_BFF_CLIENT_SECRET:?defina KC_BFF_CLIENT_SECRET no .env}
+      KC_BFF_REDIRECT_URI: ${KC_BFF_REDIRECT_URI:?defina KC_BFF_REDIRECT_URI no .env}
+      KC_BFF_POST_LOGOUT_REDIRECT_URI: ${KC_BFF_POST_LOGOUT_REDIRECT_URI:?defina KC_BFF_POST_LOGOUT_REDIRECT_URI no .env}
+      KC_ANALISTA_PASSWORD: ${KC_ANALISTA_PASSWORD:?defina KC_ANALISTA_PASSWORD no .env}
+      KC_GESTOR_PASSWORD: ${KC_GESTOR_PASSWORD:?defina KC_GESTOR_PASSWORD no .env}
+    volumes:
+      - ./keycloak:/opt/keycloak/data/import:ro
+    ports:
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      # A imagem não tem curl; consulta /health/ready na porta de gerenciamento (9000) por /dev/tcp.
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          grep -q '"UP"' <&3
+      interval: 5s
+      timeout: 5s
+      retries: 60
+
 volumes:
   postgres-data:
   ollama-models:

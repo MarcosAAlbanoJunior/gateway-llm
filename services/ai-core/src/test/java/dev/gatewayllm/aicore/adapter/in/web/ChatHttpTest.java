@@ -9,6 +9,9 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Date;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.Test;
@@ -88,5 +91,59 @@ class ChatHttpTest {
     @Test
     void deveRecusarSemTokenCom401() throws Exception {
         assertThat(postarChat(null).statusCode()).isEqualTo(401);
+    }
+
+    @Test
+    void deveRecusarTokenAssinadoPorOutraChaveCom401() throws Exception {
+        assertThat(postarChat(new TokensDeTeste().comPapeis("analista")).statusCode()).isEqualTo(401);
+    }
+
+    @Test
+    void deveRecusarTokenExpiradoCom401() throws Exception {
+        // Além da tolerância de relógio padrão (60 s).
+        Instant passado = Instant.now().minus(Duration.ofMinutes(10));
+        String token = TOKENS.emitir(c -> c.issueTime(Date.from(passado)).expirationTime(Date.from(passado.plusSeconds(300))));
+
+        assertThat(postarChat(token).statusCode()).isEqualTo(401);
+    }
+
+    @Test
+    void deveRecusarTokenSemAiCoreNoAudCom401() throws Exception {
+        String token = TOKENS.emitir(c -> c.audience(List.of("account")));
+
+        assertThat(postarChat(token).statusCode()).isEqualTo(401);
+    }
+
+    @Test
+    void deveRecusarTokenDeOutroEmissorCom401() throws Exception {
+        String token = TOKENS.emitir(c -> c.issuer("http://outro.teste/realms/gateway-llm"));
+
+        assertThat(postarChat(token).statusCode()).isEqualTo(401);
+    }
+
+    @Test
+    void deveRecusarTokenSemPapelDePerfilCom403SemChamarOModelo() throws Exception {
+        int antes = PERFIS_CHAMADOS.size();
+
+        var resposta = postarChat(TOKENS.comPapeis("default-roles-gateway-llm"));
+
+        assertThat(resposta.statusCode()).isEqualTo(403);
+        assertThat(resposta.body()).contains("perfil_invalido");
+        assertThat(PERFIS_CHAMADOS).hasSize(antes);
+    }
+
+    @Test
+    void deveRecusarTokenComDoisPapeisDePerfilCom403() throws Exception {
+        var resposta = postarChat(TOKENS.comPapeis("analista", "gestor"));
+
+        assertThat(resposta.statusCode()).isEqualTo(403);
+        assertThat(resposta.body()).contains("perfil_invalido");
+    }
+
+    @Test
+    void deveRecusarTokenSemRealmAccessCom403() throws Exception {
+        String token = TOKENS.emitir(c -> c.claim("realm_access", null));
+
+        assertThat(postarChat(token).statusCode()).isEqualTo(403);
     }
 }

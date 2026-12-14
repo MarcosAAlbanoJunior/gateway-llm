@@ -50,5 +50,24 @@ services:
       ollama-init:
         condition: service_completed_successfully
 
+  postgres:
+    image: pgvector/pgvector:1.0.0-pg18
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+      AICORE_DB_PASSWORD: ${AICORE_DB_PASSWORD:?defina AICORE_DB_PASSWORD no .env}
+      LITELLM_DB_PASSWORD: ${LITELLM_DB_PASSWORD:?defina LITELLM_DB_PASSWORD no .env}
+    volumes:
+      # A partir do PostgreSQL 18 o volume vai em /var/lib/postgresql, não em .../data.
+      - postgres-data:/var/lib/postgresql
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
 volumes:
+  postgres-data:
   ollama-models:

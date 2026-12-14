@@ -49,6 +49,9 @@ services:
       OTEL_EXPORTER: otlp_http
       OTEL_ENDPOINT: http://otel-collector:4318/v1/traces
       OTEL_SERVICE_NAME: litellm
+      # Banco das chaves virtuais e dos registros de gasto (ADR-0014). Sem banco o LiteLLM não
+      # emite chave virtual. A senha não pode ter caracteres reservados de URL (@ : / ? #).
+      DATABASE_URL: postgresql://litellm:${LITELLM_DB_PASSWORD:?defina LITELLM_DB_PASSWORD no .env}@postgres:5432/litellm
     ports:
       - "127.0.0.1:4000:4000"
     healthcheck:
@@ -68,6 +71,26 @@ services:
         condition: service_completed_successfully
       otel-collector:
         condition: service_healthy
+      postgres:
+        condition: service_healthy
+
+  # Cria as chaves virtuais analista, gestor e ingestao com os valores do .env e termina
+  # (ADR-0014). É o único serviço, além do litellm, que recebe a master key. Idempotente.
+  litellm-keys:
+    image: ghcr.io/berriai/litellm:v1.108.31
+    entrypoint: ["python3", "/provisionar_chaves.py"]
+    volumes:
+      - ../gateway/litellm/provisionar_chaves.py:/provisionar_chaves.py:ro
+    environment:
+      LITELLM_URL: http://litellm:4000
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?defina LITELLM_MASTER_KEY no .env}
+      LITELLM_KEY_ANALISTA: ${LITELLM_KEY_ANALISTA:?defina LITELLM_KEY_ANALISTA no .env}
+      LITELLM_KEY_GESTOR: ${LITELLM_KEY_GESTOR:?defina LITELLM_KEY_GESTOR no .env}
+      LITELLM_KEY_INGESTAO: ${LITELLM_KEY_INGESTAO:?defina LITELLM_KEY_INGESTAO no .env}
+    depends_on:
+      litellm:
+        condition: service_healthy
+    restart: "no"
 
   postgres:
     image: pgvector/pgvector:1.0.0-pg18

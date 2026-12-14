@@ -20,6 +20,8 @@ Antes de mudar algo, leia `docs/SPEC.md` (o quê e o roteiro por fases) e o índ
 - Segredo só no `.env` (gitignored). Variável nova vai no `.env.example` com `troque-me` e entra no
   serviço por interpolação `${VAR:?...}` no compose, só no serviço que precisa dela. Nunca use
   `env_file`.
+- A master key do LiteLLM vai só nos serviços `litellm` e `litellm-keys` (ADR-0014). Módulo que
+  chama o gateway recebe a chave virtual do perfil (`LITELLM_KEY_*`).
 - `infra/.env` é um symlink versionado para `../.env`. Não o substitua por arquivo.
 - Segredo do realm do Keycloak entra como placeholder `${VAR}` no JSON, resolvido na importação.
 - Imagens com versão fixa, nunca `latest`.

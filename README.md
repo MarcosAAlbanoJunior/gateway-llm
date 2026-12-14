@@ -53,6 +53,13 @@ curl -s localhost:4000/v1/chat/completions -H "Authorization: Bearer $LITELLM_MA
 
 ## Configuração
 
+- Chaves virtuais do LiteLLM (ADR-0014): o serviço `litellm-keys` cria as chaves `analista`,
+  `gestor` e `ingestao` com os valores `LITELLM_KEY_*` do `.env` a cada `up`. É idempotente e
+  troca a chave quando o valor no `.env` muda. Só o LiteLLM e esse serviço conhecem a master key.
+  Ainda não há orçamento nem rate limit (Fase 4).
+- O LiteLLM guarda chaves e registros de gasto no banco `litellm`. A `LITELLM_DB_PASSWORD` entra na
+  URL de conexão: não use `@ : / ? #` nela.
+
 - `.env` (fora do git) guarda segredos e os modelos do Ollama (`CHAT_MODEL`, `EMBEDDING_MODEL`).
   `infra/.env` é um symlink para ele, porque o Compose lê o `.env` da pasta do arquivo do compose.
 - As senhas do PostgreSQL só valem na primeira subida com o volume vazio. Para trocá-las depois,
@@ -65,7 +72,7 @@ curl -s localhost:4000/v1/chat/completions -H "Authorization: Bearer $LITELLM_MA
 ## Estrutura
 
 ```
-gateway/litellm/   config.yaml do LiteLLM
+gateway/litellm/   config.yaml do LiteLLM e o script que cria as chaves virtuais
 infra/             docker-compose.yml, smoke.sh e a configuração de cada serviço
 docs/              spec, ADRs e pesquisas
 ```

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Smoke test da Fase 0: confere cada peça do docker compose já de pé.
+# Smoke test: confere cada peça do docker compose já de pé.
 # Uso, da raiz do repo:
 #   docker compose -f infra/docker-compose.yml up -d --wait && infra/smoke.sh
 # Sai com 0 se tudo passar; senão, diz o que falhou e sai com 1.
@@ -64,7 +64,7 @@ esperar_trace_litellm() {
 novo_trace_id() { openssl rand -hex 16; }
 novo_span_id() { openssl rand -hex 8; }
 
-echo "Fase 0: smoke test"
+echo "smoke test"
 
 # 1. Chat pelo LiteLLM
 resposta=$(curl -s "$LITELLM/v1/chat/completions" \
@@ -81,6 +81,35 @@ if [[ ${dimensao:-0} -gt 0 ]]; then
   passou "embeddings no LiteLLM (dimensão $dimensao)"
 else
   falhou "embeddings no LiteLLM" "sem vetor"
+fi
+
+# 2b. Chaves virtuais (ADR-0014): a do analista responde, uma inexistente recebe 401, e o
+# registro de gasto no banco do LiteLLM não guarda o conteúdo do prompt (ADR-0015).
+spend_logs() {
+  "${COMPOSE[@]}" exec -T postgres psql -U litellm -d litellm -Atc "$1" 2>/dev/null | tail -1
+}
+antes=$(spend_logs 'SELECT count(*) FROM "LiteLLM_SpendLogs";')
+marcador_chave="MARCADOR-$(openssl rand -hex 16)"
+status=$(curl -s -o /dev/null -w '%{http_code}' "$LITELLM/v1/chat/completions" \
+  -H "Authorization: Bearer $LITELLM_KEY_ANALISTA" -H 'Content-Type: application/json' \
+  -d "{\"model\":\"chat\",\"messages\":[{\"role\":\"user\",\"content\":\"repita: $marcador_chave\"}]}")
+if [[ $status == 200 ]]; then passou "chat com a chave virtual analista"; else falhou "chat com a chave virtual analista" "HTTP $status"; fi
+status=$(curl -s -o /dev/null -w '%{http_code}' "$LITELLM/v1/chat/completions" \
+  -H "Authorization: Bearer sk-chave-inexistente" -H 'Content-Type: application/json' \
+  -d '{"model":"chat","messages":[{"role":"user","content":"oi"}]}')
+if [[ $status == 401 ]]; then passou "chave inexistente recusada"; else falhou "chave inexistente recusada" "HTTP $status"; fi
+# O LiteLLM grava o gasto em lote; espera a linha da chamada acima aparecer.
+gravou=0 fim=$((SECONDS + 60))
+while ((SECONDS < fim)); do
+  if [[ $(spend_logs 'SELECT count(*) FROM "LiteLLM_SpendLogs";') -gt ${antes:-0} ]]; then gravou=1; break; fi
+  sleep 3
+done
+if ((!gravou)); then
+  falhou "registro de gasto sem conteúdo" "a chamada não apareceu em LiteLLM_SpendLogs em 60s"
+elif [[ $(spend_logs "SELECT count(*) FROM \"LiteLLM_SpendLogs\" t WHERE row_to_json(t)::text LIKE '%$marcador_chave%';") != 0 ]]; then
+  falhou "registro de gasto sem conteúdo" "o marcador do prompt aparece em LiteLLM_SpendLogs"
+else
+  passou "registro de gasto sem conteúdo de mensagem"
 fi
 
 # 3. pgvector no banco aicore, com o usuário aicore

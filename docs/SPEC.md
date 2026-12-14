@@ -311,6 +311,8 @@ Cada fase termina com algo funcionando de ponta a ponta.
 
 **Fase 1: chat simples pelo gateway, com login**
 - [ ] `ai-core` com `POST /chat` chamando o modelo via LiteLLM (Spring AI apontando para a API compatível com OpenAI do gateway), validando o JWT e resolvendo o perfil.
+- [ ] LiteLLM ligado ao banco `litellm` e script de `gateway/litellm/` que cria as chaves virtuais `analista`, `gestor` e `ingestao` no `compose up`, sem orçamento. O `ai-core` chama o modelo com a chave do perfil desde o início e nunca recebe a master key (ADR-0014).
+- [ ] OpenTelemetry automático no `ai-core`, exportando para o collector, para que o evento final do `POST /chat` traga o `traceId` real (contrato da §5.3 com `sources` vazio).
 - [ ] `bff` com login OIDC, sessão em cookie, servindo o `web` e repassando o streaming.
 - [ ] `web` com a tela de chat.
 
@@ -320,14 +322,14 @@ Cada fase termina com algo funcionando de ponta a ponta.
 - [ ] Fontes devolvidas no evento final e exibidas na tela.
 
 **Fase 3: observabilidade**
-- [ ] OpenTelemetry nos três módulos, com propagação de contexto.
+- [ ] OpenTelemetry no `bff` e no `web`, com propagação de contexto até o `ai-core` (o `ai-core` já exporta desde a Fase 1).
 - [ ] Spans e atributos da seção 6.1.
 - [ ] Tabela `retrieval_audit`.
 - [ ] Dashboards e link "ver trace" no front.
 
 **Fase 4: governança e segurança**
 - [ ] Mascaramento de PII na ingestão e na pergunta, e log de mensagens desligado no LiteLLM.
-- [ ] Chaves virtuais por perfil e de ingestão, orçamento, fallback e evento `budget_exceeded`.
+- [ ] Orçamento, rate limit e fallback nas chaves virtuais criadas na Fase 1, e evento `budget_exceeded`.
 
 **Fase 5: qualidade e cache**
 - [ ] Dataset de avaliação e teste de recall@k.

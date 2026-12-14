@@ -17,7 +17,9 @@ conteúdo das mensagens em spans.
 ## Decisão
 O texto extraído é mascarado (regex determinística, marcadores numerados por documento, como
 `[CPF_1]`) antes do chunking, e só o texto mascarado é persistido. A pergunta é mascarada na entrada.
-O LiteLLM roda com o log de conteúdo de mensagens desligado (opção a confirmar na versão usada).
+O LiteLLM roda com o log de conteúdo de mensagens desligado: `litellm_settings.turn_off_message_logging:
+true` em `gateway/litellm/config.yaml`, confirmado na v1.108.31. Sem a opção, essa versão grava o
+prompt e a resposta nos atributos dos spans. O link da documentação fica no comentário do `config.yaml`.
 
 ## Alternativas consideradas
 - **Mascarar só a pergunta e os chunks no momento do prompt:** o original fica no banco, e
@@ -29,4 +31,5 @@ O LiteLLM roda com o log de conteúdo de mensagens desligado (opção a confirma
 
 ## Como validar
 Teste que ingere e pergunta com um CPF e procura o valor nos spans exportados pelo Collector e no
-banco; nenhuma ocorrência.
+banco; nenhuma ocorrência. Do lado do LiteLLM, `infra/smoke.sh` envia um prompt com um marcador
+único e falha se ele aparecer no trace exportado.

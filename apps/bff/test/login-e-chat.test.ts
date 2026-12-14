@@ -47,7 +47,7 @@ test('callback troca o código com o PKCE da sessão e troca o id da sessão', a
 
 test('chat repassa o access token ao ai-core e devolve o SSE em streaming', async () => {
   const app = await construirApp({
-    oidc: oidcDuble('token-x').oidc,
+    oidc: oidcDuble({ accessToken: 'token-x' }).oidc,
     urlPublica: 'http://localhost:3000',
     aiCoreUrl: aiCore.url,
   });
@@ -72,7 +72,7 @@ test('chat repassa o access token ao ai-core e devolve o SSE em streaming', asyn
   assert.match(resposta.headers.get('content-type') ?? '', /^text\/event-stream/);
   assert.match(primeiro, /event:delta/);
   assert.ok(tempoDoPrimeiro < 250, `o primeiro delta levou ${tempoDoPrimeiro} ms: o BFF acumulou o stream`);
-  assert.match(resto, /event:done/);
+  assert.match(resto, /event:final/);
   const ultima = aiCore.requisicoes.at(-1)!;
   assert.equal(ultima.authorization, 'Bearer token-x');
   assert.deepEqual(JSON.parse(ultima.corpo), { question: 'oi?' });

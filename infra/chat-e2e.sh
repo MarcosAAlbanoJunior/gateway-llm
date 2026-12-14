@@ -4,6 +4,8 @@
 # Uso, da raiz do repo, com o compose, o ai-core e o BFF de pé:
 #   infra/chat-e2e.sh [analista|gestor] ["pergunta"]
 # A senha vem do .env (KC_ANALISTA_PASSWORD ou KC_GESTOR_PASSWORD). Requer curl.
+# BFF_COOKIES=<arquivo> guarda o cookie da sessão do BFF nesse arquivo, para reusar depois com
+# curl -b <arquivo> (ex.: /api/me, /api/auth/logout).
 
 set -euo pipefail
 
@@ -24,7 +26,7 @@ BFF=${BFF_URL:-http://localhost:3000}
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-bff_jar=$tmp/bff kc_jar=$tmp/kc
+bff_jar=${BFF_COOKIES:-$tmp/bff} kc_jar=$tmp/kc
 
 # 1. O BFF inicia o login e redireciona ao Keycloak.
 url_kc=$(curl -sS -c "$bff_jar" -b "$bff_jar" -o /dev/null -w '%{redirect_url}' "$BFF/api/auth/login")

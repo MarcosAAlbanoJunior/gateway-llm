@@ -7,12 +7,21 @@ export interface Tokens {
   idToken?: string;
   /** Instante (epoch em segundos) em que o access token expira. */
   expiraEm: number;
+  /** Quem está logado, só para exibição. Quem decide o acesso é o ai-core, pelo token (ADR-0009). */
+  usuario: Usuario;
+}
+
+export interface Usuario {
+  nome: string;
+  perfil: string | null;
 }
 
 export interface Sessao {
   /** Login em andamento: o verificador PKCE e o state, até o callback. */
   login?: { verificador: string; estado: string };
   tokens?: Tokens;
+  /** Renovação em andamento, para que requisições simultâneas não gastem o refresh token duas vezes. */
+  renovando?: Promise<Tokens>;
 }
 
 /**

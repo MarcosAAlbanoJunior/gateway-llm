@@ -4,9 +4,22 @@ import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest }
 import cookie from '@fastify/cookie';
 import fastifyStatic from '@fastify/static';
 import type { Oidc } from './oidc.ts';
-import { Sessoes, type Sessao } from './sessoes.ts';
+import { Sessoes, type Sessao, type Tokens } from './sessoes.ts';
 
 export const COOKIE_DE_SESSAO = 'sessao';
+
+/** Renova o access token quando faltam menos que isto para ele expirar. */
+const MARGEM_DE_RENOVACAO_S = 30;
+
+/** Rotas de /api que funcionam sem sessão. */
+const ROTAS_PUBLICAS = new Set(['/api/auth/login', '/api/auth/callback', '/api/auth/logout']);
+
+declare module 'fastify' {
+  interface FastifyRequest {
+    /** Tokens válidos da sessão; o hook de /api os garante nas rotas protegidas. */
+    tokens?: Tokens;
+  }
+}
 
 export interface OpcoesDoApp {
   oidc: Oidc;
@@ -26,9 +39,42 @@ export async function construirApp(opcoes: OpcoesDoApp): Promise<FastifyInstance
 
   const sessaoDe = (req: FastifyRequest): Sessao | undefined => sessoes.obter(req.cookies[COOKIE_DE_SESSAO]);
 
-  const gravarCookie = (reply: FastifyReply, id: string) =>
-    // Secure vale também em http://localhost, que os browsers tratam como contexto seguro.
-    reply.setCookie(COOKIE_DE_SESSAO, id, { path: '/', httpOnly: true, secure: true, sameSite: 'lax' });
+  // Secure vale também em http://localhost, que os browsers tratam como contexto seguro.
+  const opcoesDoCookie = { path: '/', httpOnly: true, secure: true, sameSite: 'lax' } as const;
+  const gravarCookie = (reply: FastifyReply, id: string) => reply.setCookie(COOKIE_DE_SESSAO, id, opcoesDoCookie);
+  const encerrar = (req: FastifyRequest, reply: FastifyReply) => {
+    sessoes.apagar(req.cookies[COOKIE_DE_SESSAO]);
+    reply.clearCookie(COOKIE_DE_SESSAO, opcoesDoCookie);
+  };
+
+  /** Tokens válidos da sessão, renovados se estiverem perto de expirar; undefined se não houver. */
+  async function tokensValidos(sessao: Sessao | undefined): Promise<Tokens | undefined> {
+    const tokens = sessao?.tokens;
+    if (!sessao || !tokens) return undefined;
+    if (tokens.expiraEm - Math.floor(Date.now() / 1000) > MARGEM_DE_RENOVACAO_S) return tokens;
+    if (!tokens.refreshToken) return undefined;
+    sessao.renovando ??= opcoes.oidc.renovar(tokens.refreshToken).finally(() => {
+      sessao.renovando = undefined;
+    });
+    try {
+      sessao.tokens = await sessao.renovando;
+      return sessao.tokens;
+    } catch {
+      return undefined;
+    }
+  }
+
+  // Toda rota de /api, menos login, callback e logout, exige sessão (ADR-0008).
+  app.addHook('onRequest', async (req, reply) => {
+    const caminho = req.url.split('?')[0]!;
+    if (!caminho.startsWith('/api/') || ROTAS_PUBLICAS.has(caminho)) return;
+    const tokens = await tokensValidos(sessaoDe(req));
+    if (!tokens) {
+      encerrar(req, reply);
+      return reply.code(401).send({ error: 'sem_sessao' });
+    }
+    req.tokens = tokens;
+  });
 
   app.get('/api/auth/login', async (req, reply) => {
     const { url, verificador, estado } = await opcoes.oidc.iniciarLogin();
@@ -51,11 +97,18 @@ export async function construirApp(opcoes: OpcoesDoApp): Promise<FastifyInstance
     return reply.redirect('/');
   });
 
+  app.post('/api/auth/logout', async (req, reply) => {
+    const idToken = sessaoDe(req)?.tokens?.idToken;
+    const logado = Boolean(sessaoDe(req)?.tokens);
+    encerrar(req, reply);
+    // O browser segue para o end-session do Keycloak, que encerra a sessão SSO e volta para /.
+    return { redirectTo: logado ? opcoes.oidc.urlDeLogout(idToken) : '/' };
+  });
+
+  app.get('/api/me', async (req) => req.tokens!.usuario);
+
   app.post<{ Body: { question?: unknown } }>('/api/chat', async (req, reply) => {
-    const tokens = sessaoDe(req)?.tokens;
-    if (!tokens) {
-      return reply.code(401).send({ error: 'sem_sessao' });
-    }
+    const tokens = req.tokens!;
     const resposta = await fetch(new URL('/chat', opcoes.aiCoreUrl), {
       method: 'POST',
       headers: {
@@ -74,6 +127,9 @@ export async function construirApp(opcoes: OpcoesDoApp): Promise<FastifyInstance
     // Repassa o stream como chega, sem interpretar nem acumular (ADR-0013).
     return reply.send(Readable.fromWeb(resposta.body as StreamDoNode));
   });
+
+  // Rota de /api que não existe, com sessão: 404 em JSON (sem sessão o hook já respondeu 401).
+  app.setNotFoundHandler(async (req, reply) => reply.code(404).send({ error: 'nao_encontrado', path: req.url }));
 
   if (opcoes.webDist) {
     await app.register(fastifyStatic, { root: opcoes.webDist });

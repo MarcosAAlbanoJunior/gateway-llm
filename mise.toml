@@ -1,0 +1,4 @@
+# Lê a versão do Node de .node-version (ADR-0002). Desde 2025 o mise só lê arquivos de versão
+# de outras ferramentas, como .node-version, quando a ferramenta está listada aqui.
+[settings]
+idiomatic_version_file_enable_tools = ["node"]

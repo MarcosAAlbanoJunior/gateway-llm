@@ -17,3 +17,4 @@
 | [0013](0013-separar-web-e-bff-na-mesma-origem.md) | Separar web e BFF e servi-los na mesma origem pelo BFF | Aceito | npm workspaces; BFF serve o build do web e /api. |
 | [0014](0014-chaves-virtuais-do-litellm-por-perfil-e-ingestao.md) | Usar uma chave virtual do LiteLLM por perfil e uma para ingestão | Aceito | Chave pelo perfil; ingestão separada; master key só no provisionamento. |
 | [0015](0015-mascarar-pii-na-ingestao.md) | Mascarar PII na ingestão e na pergunta, e desligar o log do LiteLLM | Aceito | Banco só com texto mascarado; LiteLLM sem log de mensagens. |
+| [0016](0016-versionar-o-schema-do-aicore-com-flyway.md) | Versionar o schema do banco aicore com Flyway | Aceito | Flyway cria o schema; PgVectorStore sem initialize-schema; dimensão por EMBEDDING_DIMENSION. |

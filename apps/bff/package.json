@@ -1,0 +1,24 @@
+{
+  "name": "@gateway-llm/bff",
+  "private": true,
+  "type": "module",
+  "description": "BFF: login OIDC, sessão em cookie, serve o web e repassa o streaming do ai-core.",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "start": "node src/server.ts",
+    "test": "node --test 'test/**/*.test.ts'",
+    "build": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@fastify/cookie": "^11.1.5",
+    "@fastify/static": "^11.0.0",
+    "fastify": "^5.12.9",
+    "openid-client": "^6.9.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2"
+  }
+}

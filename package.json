@@ -1,0 +1,17 @@
+{
+  "name": "gateway-llm",
+  "private": true,
+  "description": "Web e BFF do gateway-llm (ADR-0013): um npm ci, um lockfile.",
+  "workspaces": [
+    "apps/web",
+    "apps/bff"
+  ],
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "test": "npm test --workspaces",
+    "build": "npm run build --workspaces",
+    "start": "npm start -w apps/bff"
+  }
+}

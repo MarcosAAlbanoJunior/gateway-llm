@@ -1,0 +1,25 @@
+{
+  "name": "@gateway-llm/web",
+  "private": true,
+  "type": "module",
+  "description": "Front do gateway-llm: tela de chat. Servido pelo BFF na mesma origem (ADR-0013).",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "dev": "vite",
+    "test": "vitest run",
+    "build": "tsc -p tsconfig.json && vite build"
+  },
+  "devDependencies": {
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "jsdom": "^31.3.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.3",
+    "vitest": "^5.1.2"
+  }
+}

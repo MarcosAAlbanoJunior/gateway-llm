@@ -2,3 +2,8 @@
 .env
 # infra/.env é um symlink versionado para ../.env, para o Compose ler o .env da raiz.
 !/infra/.env
+
+# Builds e dependências dos módulos.
+node_modules/
+apps/web/dist/
+services/ai-core/target/

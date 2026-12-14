@@ -1,0 +1,29 @@
+import { fileURLToPath } from 'node:url';
+import { construirApp } from './app.ts';
+import { criarOidc } from './oidc.ts';
+
+function exigir(nome: string): string {
+  const valor = process.env[nome];
+  if (!valor) {
+    throw new Error(`defina ${nome}`);
+  }
+  return valor;
+}
+
+const urlPublica = process.env.BFF_URL_PUBLICA ?? 'http://localhost:3000';
+const oidc = await criarOidc({
+  emissor: process.env.KEYCLOAK_ISSUER ?? 'http://localhost:8080/realms/gateway-llm',
+  clientId: process.env.KC_BFF_CLIENT_ID ?? 'bff',
+  clientSecret: exigir('KC_BFF_CLIENT_SECRET'),
+  redirectUri: new URL('/api/auth/callback', urlPublica).href,
+});
+
+const app = await construirApp({
+  oidc,
+  urlPublica,
+  aiCoreUrl: process.env.AI_CORE_URL ?? 'http://localhost:8090',
+  webDist: process.env.WEB_DIST ?? fileURLToPath(new URL('../../web/dist', import.meta.url)),
+});
+
+await app.listen({ host: process.env.BFF_HOST ?? '127.0.0.1', port: Number(process.env.PORT ?? 3000) });
+console.log(`bff em ${urlPublica}`);

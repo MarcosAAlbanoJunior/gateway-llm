@@ -1,0 +1,78 @@
+package dev.gatewayllm.aicore.adapter.out.litellm;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.sun.net.httpserver.HttpServer;
+import dev.gatewayllm.aicore.domain.Perfil;
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+/** Adapter contra um LiteLLM falso: um servidor HTTP local que responde em SSE como a API da OpenAI. */
+class LiteLlmModeloDeChatTest {
+
+    private HttpServer servidor;
+    private final List<String> autorizacoes = new CopyOnWriteArrayList<>();
+    private final List<String> corpos = new CopyOnWriteArrayList<>();
+
+    @BeforeEach
+    void subirLiteLlmFalso() throws IOException {
+        servidor = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        servidor.createContext("/v1/chat/completions", troca -> {
+            autorizacoes.add(troca.getRequestHeaders().getFirst("Authorization"));
+            corpos.add(new String(troca.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            troca.getResponseHeaders().add("Content-Type", "text/event-stream");
+            troca.sendResponseHeaders(200, 0);
+            try (var saida = troca.getResponseBody()) {
+                for (String pedaco : List.of("Olá", ", ", "mundo")) {
+                    saida.write(chunk("{\"role\":\"assistant\",\"content\":\"" + pedaco + "\"}", "null").getBytes(StandardCharsets.UTF_8));
+                    saida.flush();
+                }
+                saida.write(chunk("{}", "\"stop\"").getBytes(StandardCharsets.UTF_8));
+                saida.write("data: [DONE]\n\n".getBytes(StandardCharsets.UTF_8));
+            }
+        });
+        servidor.start();
+    }
+
+    private static String chunk(String delta, String finishReason) {
+        return "data: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"chat\","
+                + "\"choices\":[{\"index\":0,\"delta\":" + delta + ",\"finish_reason\":" + finishReason + "}]}\n\n";
+    }
+
+    @AfterEach
+    void derrubar() {
+        servidor.stop(0);
+    }
+
+    private LiteLlmModeloDeChat adapter() {
+        String url = "http://127.0.0.1:" + servidor.getAddress().getPort();
+        return LiteLlmModeloDeChat.criar(new LiteLlmPropriedades(url, "chat", "sk-analista", "sk-gestor"));
+    }
+
+    @Test
+    void deveEntregarOsTrechosDoStreamEmOrdem() {
+        var trechos = new ArrayList<String>();
+
+        adapter().responder(Perfil.ANALISTA, "instruções", "oi?", trechos::add);
+
+        assertThat(trechos).containsExactly("Olá", ", ", "mundo");
+        assertThat(corpos.getFirst()).contains("\"model\":\"chat\"").contains("oi?").contains("instruções");
+    }
+
+    @Test
+    void deveUsarAChaveDoPerfilDoSolicitante() {
+        var adapter = adapter();
+
+        adapter.responder(Perfil.ANALISTA, "i", "p", t -> {});
+        adapter.responder(Perfil.GESTOR, "i", "p", t -> {});
+
+        assertThat(autorizacoes).containsExactly("Bearer sk-analista", "Bearer sk-gestor");
+    }
+}

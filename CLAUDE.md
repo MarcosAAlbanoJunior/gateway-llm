@@ -15,6 +15,21 @@ Antes de mudar algo, leia `docs/SPEC.md` (o quê e o roteiro por fases) e o índ
   `gateway/litellm/config.yaml`? Rode o gate.
 - Recriar um serviço depois de mudar a config dele: `docker compose -f infra/docker-compose.yml up -d --wait --force-recreate <serviço>`.
 
+## Módulos (Fase 1)
+
+- Node: o Node 26 vem do mise (`.node-version`). Sem mise, ponha o Node 26 no `PATH` antes de `npm`.
+- Gate do ai-core (`services/ai-core`): `./mvnw verify` de dentro da pasta. Inclui as regras ArchUnit
+  (domínio e aplicação sem Spring, Jakarta, Spring AI ou Reactor; só `config` monta as peças).
+  TIA: `./mvnw -q test -Dtest='<Classe>Test'`.
+- Gate do web e do BFF: `npm ci && npm test && npm run build` na raiz. O `build` do BFF é só o
+  typecheck: o Node 26 roda o TypeScript direto. TIA: `npm test -w apps/bff` ou `npm test -w apps/web`.
+- Rodar no host, contra o compose: `set -a; . ./.env; set +a`, depois
+  `(cd services/ai-core && ./mvnw spring-boot:run)` (porta 8090) e, em outro terminal,
+  `npm run build -w apps/web && npm start` (BFF na 3000, servindo o build do web).
+- Ponta a ponta: `infra/chat-e2e.sh [analista|gestor] ["pergunta"]` faz o login pelo formulário do
+  Keycloak e imprime o SSE de `POST /api/chat`.
+- Eventos do `POST /chat`: `delta` com `{"text": ...}` por trecho e `done` no fim.
+
 ## Regras
 
 - Segredo só no `.env` (gitignored). Variável nova vai no `.env.example` com `troque-me` e entra no
@@ -30,4 +45,4 @@ Antes de mudar algo, leia `docs/SPEC.md` (o quê e o roteiro por fases) e o índ
 - Teste de "não vaza conteúdo" em trace espera o trace completo (span `litellm_request` presente e
   contagem estável). Trace lido pela metade esconde vazamento.
 - Portas no host: LiteLLM 4000, Keycloak 8080, Grafana 3001, Prometheus 9090, Collector 4317/4318,
-  Postgres 5432. A 3000 é do BFF.
+  Postgres 5432, BFF 3000, ai-core 8090 (a 8081 colide com outros projetos na máquina).

@@ -24,6 +24,18 @@ Na primeira subida, o serviço `ollama-init` baixa os modelos de chat e de embed
 Para derrubar: `docker compose -f infra/docker-compose.yml down`. Os dados ficam nos volumes;
 `down -v` apaga tudo, inclusive os modelos baixados.
 
+## Chat no host (Fase 1)
+
+Com o ambiente de pé, o `.env` exportado (`set -a; . ./.env; set +a`) e o Node 26 no `PATH`:
+
+```sh
+(cd services/ai-core && ./mvnw spring-boot:run)    # ai-core na 8090
+npm ci && npm run build -w apps/web && npm start   # BFF na 3000, servindo o web
+```
+
+Abra http://localhost:3000, clique em Entrar e use `analista` ou `gestor`. Pelo terminal:
+`infra/chat-e2e.sh analista "sua pergunta"`.
+
 ## Serviços e portas
 
 | Serviço | URL no host | Para quê |
@@ -72,6 +84,9 @@ curl -s localhost:4000/v1/chat/completions -H "Authorization: Bearer $LITELLM_MA
 ## Estrutura
 
 ```
+apps/web/          tela de chat (React + Vite)
+apps/bff/          login OIDC, sessão e proxy do streaming (Fastify)
+services/ai-core/  POST /chat, validação do JWT e chamada ao LiteLLM (Spring Boot)
 gateway/litellm/   config.yaml do LiteLLM e o script que cria as chaves virtuais
 infra/             docker-compose.yml, smoke.sh e a configuração de cada serviço
 docs/              spec, ADRs e pesquisas

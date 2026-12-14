@@ -1,0 +1,19 @@
+# ADRs
+
+| # | Título | Status | Resumo |
+|---|---|---|---|
+| [0001](0001-usar-java-25-com-spring-boot-4-2-e-spring-ai-2-1.md) | Usar Java 25 com Spring Boot 4.2 e Spring AI 2.1 no ai-core, via Maven Wrapper | Aceito | Java 25 LTS, Boot 4.2.0, Spring AI 2.1.0, build por ./mvnw. |
+| [0002](0002-fixar-node-26-lts-com-mise.md) | Usar Node.js 26 (LTS) no web e no BFF, com a versão fixada por mise | Aceito | Node 26 em .node-version, lido por mise, CI e Docker. |
+| [0003](0003-passar-toda-chamada-a-modelo-pelo-litellm.md) | Passar toda chamada a modelo pelo LiteLLM Proxy | Aceito | Só o ai-core conhece o gateway; nenhum módulo fala com provedor. |
+| [0004](0004-usar-pgvector-como-banco-vetorial.md) | Usar PostgreSQL com pgvector como banco vetorial | Aceito | Um banco para vetores, auditoria e cache. |
+| [0005](0005-aplicar-controle-de-acesso-na-busca.md) | Aplicar o controle de acesso na query de busca, nunca no prompt | Aceito | Filtro por access_group na query do pgvector. |
+| [0006](0006-exigir-score-minimo-antes-de-chamar-o-modelo.md) | Exigir score mínimo antes de chamar o modelo | Aceito | Abaixo do mínimo, "não encontrei" sem chamar o modelo. |
+| [0007](0007-gravar-auditoria-de-recuperacao-em-tabela-propria.md) | Gravar a auditoria de recuperação em tabela própria | Aceito | retrieval_audit por trace_id; traces têm retenção curta. |
+| [0008](0008-autenticar-com-keycloak-via-oidc-no-bff.md) | Autenticar com Keycloak via OIDC no BFF, com sessão em cookie | Aceito | BFF confidential, tokens no servidor, cookie httpOnly. |
+| [0009](0009-validar-o-jwt-no-ai-core.md) | Repassar o access token ao ai-core e validá-lo lá | Aceito | ai-core é resource server e exige aud=ai-core. |
+| [0010](0010-mapear-perfil-unico-para-grupos-no-dominio.md) | Dar um perfil por usuário e mapear para grupos no domínio | Aceito | Um realm role; mapeamento hierárquico por função pura. |
+| [0011](0011-restringir-upload-aos-grupos-visiveis.md) | Aceitar upload só para grupos visíveis e registrar o autor pelo sub | Aceito | 403 fora do alcance; uploaded_by é o sub. |
+| [0012](0012-cache-semantico-no-ai-core-com-perfil-na-chave.md) | Fazer o cache semântico no ai-core, com o perfil na chave | Aceito | Antes da busca; CI falha com falso acerto. |
+| [0013](0013-separar-web-e-bff-na-mesma-origem.md) | Separar web e BFF e servi-los na mesma origem pelo BFF | Aceito | npm workspaces; BFF serve o build do web e /api. |
+| [0014](0014-chaves-virtuais-do-litellm-por-perfil-e-ingestao.md) | Usar uma chave virtual do LiteLLM por perfil e uma para ingestão | Aceito | Chave pelo perfil; ingestão separada; master key só no provisionamento. |
+| [0015](0015-mascarar-pii-na-ingestao.md) | Mascarar PII na ingestão e na pergunta, e desligar o log do LiteLLM | Aceito | Banco só com texto mascarado; LiteLLM sem log de mensagens. |

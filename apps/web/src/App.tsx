@@ -66,36 +66,66 @@ export default function App({ navegar = (url) => window.location.assign(url) }: 
   }
 
   return (
-    <main>
-      <header>
-        <h1>gateway-llm</h1>
+    <main className="app">
+      <header className="topo">
+        <div className="marca">
+          <span className="marca-icone" aria-hidden="true">◆</span>
+          <h1>gateway-llm</h1>
+        </div>
         {usuario && (
-          <div>
-            <span>{usuario.perfil ? `${usuario.nome} (${usuario.perfil})` : usuario.nome}</span>
-            <button type="button" onClick={sairDaSessao}>
+          <div className="usuario">
+            <span className="usuario-avatar" aria-hidden="true">
+              {usuario.nome.slice(0, 1).toUpperCase()}
+            </span>
+            <span className="usuario-nome">{usuario.perfil ? `${usuario.nome} (${usuario.perfil})` : usuario.nome}</span>
+            <button type="button" className="botao-secundario" onClick={sairDaSessao}>
               Sair
             </button>
           </div>
         )}
       </header>
 
-      <ol>
-        {trocas.map((t) => (
-          <li key={t.id}>
-            <p>
-              <strong>Você:</strong> {t.pergunta}
-            </p>
-            {t.resposta && <p>{t.resposta}</p>}
-            {t.estado === 'respondendo' && !t.resposta && <p>…</p>}
-            {t.estado === 'erro' && <p role="alert">Não deu para terminar a resposta: {t.erro}</p>}
-          </li>
-        ))}
-      </ol>
+      <section className="conversa-area">
+        {trocas.length === 0 && (
+          <div className="vazio">
+            <p className="vazio-titulo">Como posso ajudar?</p>
+            <p className="vazio-texto">Faça uma pergunta. A resposta chega aos poucos, enquanto o modelo escreve.</p>
+          </div>
+        )}
+        <ol className="conversa">
+          {trocas.map((t) => (
+            <li key={t.id} className={`troca troca-${t.estado}`}>
+              <p className="balao balao-pergunta">{t.pergunta}</p>
+              {t.resposta && <p className="balao balao-resposta">{t.resposta}</p>}
+              {t.estado === 'respondendo' && !t.resposta && (
+                <p className="balao balao-resposta digitando" aria-label="respondendo">
+                  <span />
+                  <span />
+                  <span />
+                </p>
+              )}
+              {t.estado === 'erro' && (
+                <p role="alert" className="erro">
+                  Não deu para terminar a resposta: {t.erro}
+                </p>
+              )}
+            </li>
+          ))}
+        </ol>
+      </section>
 
-      <form onSubmit={enviar}>
-        <label htmlFor="pergunta">Pergunta</label>
-        <input id="pergunta" value={pergunta} onChange={(e) => setPergunta(e.target.value)} />
-        <button type="submit" disabled={respondendo}>
+      <form className="compositor" onSubmit={enviar}>
+        <label htmlFor="pergunta" className="so-leitor-de-tela">
+          Pergunta
+        </label>
+        <input
+          id="pergunta"
+          value={pergunta}
+          placeholder="Escreva sua pergunta…"
+          autoComplete="off"
+          onChange={(e) => setPergunta(e.target.value)}
+        />
+        <button type="submit" className="botao-primario" disabled={respondendo}>
           Perguntar
         </button>
       </form>

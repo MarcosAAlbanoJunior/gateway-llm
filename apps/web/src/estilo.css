@@ -1,0 +1,349 @@
+/* Visual da tela de chat. Claro por padrão, escuro quando o sistema pede. */
+
+:root {
+  --fundo: #f5f6fa;
+  --superficie: #ffffff;
+  --borda: #e3e6ee;
+  --texto: #1c2030;
+  --texto-suave: #6a7185;
+  --destaque: #4f46e5;
+  --destaque-forte: #4338ca;
+  --destaque-texto: #ffffff;
+  --balao-resposta: #ffffff;
+  --erro-fundo: #fdecec;
+  --erro-texto: #b42318;
+  --sombra: 0 1px 2px rgb(16 24 40 / 6%), 0 4px 12px rgb(16 24 40 / 6%);
+  --raio: 16px;
+
+  color-scheme: light dark;
+  font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 16px;
+  line-height: 1.55;
+  color: var(--texto);
+  background: var(--fundo);
+  -webkit-font-smoothing: antialiased;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fundo: #0f1117;
+    --superficie: #171a23;
+    --borda: #262b38;
+    --texto: #e7e9f0;
+    --texto-suave: #969db0;
+    --destaque: #6d66f2;
+    --destaque-forte: #8580f5;
+    --balao-resposta: #1d212c;
+    --erro-fundo: #3a1a1a;
+    --erro-texto: #ff9b91;
+    --sombra: 0 1px 2px rgb(0 0 0 / 40%), 0 4px 12px rgb(0 0 0 / 30%);
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+/* Cabeçalho */
+
+.topo {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1.5rem;
+  background: color-mix(in srgb, var(--superficie) 85%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--borda);
+}
+
+.marca {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.marca h1 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.marca-icone {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 10px;
+  color: var(--destaque-texto);
+  background: linear-gradient(135deg, var(--destaque), #9333ea);
+  font-size: 0.9rem;
+}
+
+.usuario {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.9rem;
+  color: var(--texto-suave);
+}
+
+.usuario-avatar {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  font-weight: 600;
+  color: var(--destaque);
+  background: color-mix(in srgb, var(--destaque) 14%, transparent);
+}
+
+/* Botões */
+
+button {
+  font: inherit;
+  cursor: pointer;
+  border-radius: 10px;
+  transition: background-color 120ms, border-color 120ms, opacity 120ms;
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--destaque);
+  outline-offset: 2px;
+}
+
+.botao-secundario {
+  padding: 0.35rem 0.85rem;
+  color: var(--texto);
+  background: transparent;
+  border: 1px solid var(--borda);
+}
+
+.botao-secundario:hover {
+  border-color: var(--texto-suave);
+}
+
+.botao-primario {
+  padding: 0 1.2rem;
+  font-weight: 600;
+  color: var(--destaque-texto);
+  background: var(--destaque);
+  border: none;
+}
+
+.botao-primario:hover:not(:disabled) {
+  background: var(--destaque-forte);
+}
+
+.botao-primario:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+/* Conversa */
+
+.conversa-area {
+  flex: 1;
+  width: 100%;
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 7rem;
+}
+
+.vazio {
+  margin-top: 18vh;
+  text-align: center;
+}
+
+.vazio-titulo {
+  margin: 0 0 0.4rem;
+  font-size: 1.6rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.vazio-texto {
+  margin: 0;
+  color: var(--texto-suave);
+}
+
+.conversa {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.troca {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  animation: entrar 180ms ease-out;
+}
+
+.balao {
+  max-width: 85%;
+  margin: 0;
+  padding: 0.7rem 1rem;
+  border-radius: var(--raio);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.balao-pergunta {
+  align-self: flex-end;
+  color: var(--destaque-texto);
+  background: var(--destaque);
+  border-bottom-right-radius: 4px;
+}
+
+.balao-resposta {
+  align-self: flex-start;
+  background: var(--balao-resposta);
+  border: 1px solid var(--borda);
+  border-bottom-left-radius: 4px;
+  box-shadow: var(--sombra);
+}
+
+.troca-respondendo .balao-resposta:not(.digitando)::after {
+  content: '▍';
+  margin-left: 2px;
+  color: var(--destaque);
+  animation: piscar 1s steps(1) infinite;
+}
+
+.digitando {
+  display: flex;
+  gap: 0.3rem;
+  padding: 0.95rem 1rem;
+}
+
+.digitando span {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--texto-suave);
+  animation: pular 1.2s infinite ease-in-out;
+}
+
+.digitando span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.digitando span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+.erro {
+  align-self: flex-start;
+  max-width: 85%;
+  margin: 0;
+  padding: 0.55rem 0.9rem;
+  font-size: 0.9rem;
+  color: var(--erro-texto);
+  background: var(--erro-fundo);
+  border-radius: 10px;
+}
+
+/* Campo de pergunta, fixo no rodapé */
+
+.compositor {
+  position: fixed;
+  inset: auto 0 0;
+  display: flex;
+  gap: 0.6rem;
+  width: min(48rem, 100% - 2rem);
+  margin: 0 auto 1.25rem;
+  padding: 0.5rem;
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: 14px;
+  box-shadow: var(--sombra);
+}
+
+.compositor input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.6rem 0.75rem;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+}
+
+.compositor input::placeholder {
+  color: var(--texto-suave);
+}
+
+.compositor input:focus-visible {
+  outline: none;
+}
+
+.compositor:focus-within {
+  border-color: var(--destaque);
+}
+
+.so-leitor-de-tela {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@keyframes entrar {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@keyframes pular {
+  0%,
+  80%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes piscar {
+  50% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

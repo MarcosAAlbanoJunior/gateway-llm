@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { buscarUsuario, SemSessao, sair, type Usuario } from './api.ts';
 import { perguntar } from './chat.ts';
 import type { Fonte } from './contrato.ts';
+import Fontes from './Fontes.tsx';
 import Upload from './Upload.tsx';
 
 /** Uma troca da conversa. A resposta cresce enquanto o estado é "respondendo". */
@@ -13,6 +14,8 @@ interface Troca {
   erro?: string;
   /** Trechos de documento usados na resposta, do evento final. */
   fontes?: Fonte[];
+  /** A resposta saiu sem consulta ao modelo (nenhum trecho passou do score mínimo). */
+  semModelo?: boolean;
 }
 
 const LOGIN = '/api/auth/login';
@@ -57,7 +60,7 @@ export default function App({ navegar = (url) => window.location.assign(url) }: 
     setPergunta('');
     try {
       const final = await perguntar(texto, (trecho) => atualizar(id, (t) => ({ resposta: t.resposta + trecho })));
-      atualizar(id, () => ({ estado: 'pronta', fontes: final.sources }));
+      atualizar(id, () => ({ estado: 'pronta', fontes: final.sources, semModelo: final.answeredWithoutModel }));
     } catch (erro) {
       const mensagem = tratar(erro);
       atualizar(id, () => ({ estado: 'erro', erro: mensagem ?? 'sessão encerrada' }));
@@ -124,15 +127,8 @@ export default function App({ navegar = (url) => window.location.assign(url) }: 
               <li key={t.id} className={`troca troca-${t.estado}`}>
                 <p className="balao balao-pergunta">{t.pergunta}</p>
                 {t.resposta && <p className="balao balao-resposta">{t.resposta}</p>}
-                {t.fontes && t.fontes.length > 0 && (
-                  <ol className="fontes" aria-label="Fontes">
-                    {t.fontes.map((f) => (
-                      <li key={`${f.documentId}-${f.chunkIndex}`}>
-                        <span className="fonte-titulo">{f.title}</span> · <span className="fonte-score">{f.score.toFixed(2)}</span>
-                      </li>
-                    ))}
-                  </ol>
-                )}
+                {t.fontes && t.fontes.length > 0 && <Fontes fontes={t.fontes} />}
+                {t.semModelo && <p className="sem-modelo">Resposta sem consulta ao modelo.</p>}
                 {t.estado === 'respondendo' && !t.resposta && (
                   <p className="balao balao-resposta digitando" aria-label="respondendo">
                     <span />

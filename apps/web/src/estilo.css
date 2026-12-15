@@ -226,16 +226,71 @@ input:focus-visible {
 }
 
 /* Fontes da resposta: lista curta com título e score; o painel completo vem depois. */
+/* Painel de fontes abaixo da resposta. */
 .fontes {
-  align-self: flex-start;
+  display: grid;
+  gap: 0.5rem;
+  align-self: stretch;
+  max-width: 85%;
   margin: 0;
-  padding-left: 1.4em;
-  font-size: 0.85em;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+}
+
+.fonte {
+  padding: 0.55rem 0.75rem;
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: 10px;
+}
+
+.fonte-cabecalho {
+  display: flex;
+  gap: 0.6rem;
+  align-items: baseline;
+}
+
+.fonte-titulo {
+  font-weight: 600;
+}
+
+.fonte-trecho {
   color: var(--texto-suave);
 }
 
 .fonte-score {
+  margin-left: auto;
+  color: var(--texto-suave);
   font-variant-numeric: tabular-nums;
+}
+
+.fonte-excerto {
+  display: block;
+  width: 100%;
+  margin-top: 0.3rem;
+  padding: 0;
+  font: inherit;
+  color: var(--texto-suave);
+  text-align: left;
+  white-space: pre-wrap;
+  cursor: pointer;
+  background: none;
+  border: none;
+}
+
+.fonte-excerto.recolhido {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.sem-modelo {
+  align-self: flex-start;
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--texto-suave);
 }
 
 .troca-respondendo .balao-resposta:not(.digitando)::after {

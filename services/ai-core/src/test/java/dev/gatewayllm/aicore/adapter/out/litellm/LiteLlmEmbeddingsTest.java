@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.sun.net.httpserver.HttpServer;
+import dev.gatewayllm.aicore.domain.Perfil;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
@@ -60,6 +61,16 @@ class LiteLlmEmbeddingsTest {
         assertThat(vetor).containsExactly(0.5f, 0.5f, 0.5f);
         assertThat(autorizacoes).containsExactly("Bearer sk-ingestao");
         assertThat(corpos.getFirst()).contains("\"model\":\"embedding\"").contains("um trecho");
+    }
+
+    @Test
+    void deveGerarOEmbeddingDaPerguntaComAChaveDoPerfilENuncaAdeIngestao() {
+        var adapter = adapter(3);
+
+        adapter.doPerfil(Perfil.ANALISTA).embed("pergunta do analista");
+        adapter.doPerfil(Perfil.GESTOR).embed("pergunta do gestor");
+
+        assertThat(autorizacoes).containsExactly("Bearer sk-analista", "Bearer sk-gestor");
     }
 
     @Test

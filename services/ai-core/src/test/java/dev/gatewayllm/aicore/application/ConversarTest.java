@@ -2,10 +2,13 @@ package dev.gatewayllm.aicore.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.gatewayllm.aicore.domain.Fonte;
+import dev.gatewayllm.aicore.domain.GrupoDeAcesso;
 import dev.gatewayllm.aicore.domain.Perfil;
 import dev.gatewayllm.aicore.domain.Solicitante;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
 
@@ -32,46 +35,106 @@ class ConversarTest {
         }
     }
 
+    /** Busca fake: devolve as fontes configuradas e registra os parâmetros. */
+    static final class BuscaFake implements BuscaDeTrechos {
+        final List<Fonte> fontes;
+        Perfil perfilRecebido;
+        String perguntaRecebida;
+        Set<GrupoDeAcesso> gruposRecebidos;
+        int topKRecebido;
+
+        BuscaFake(Fonte... fontes) {
+            this.fontes = List.of(fontes);
+        }
+
+        @Override
+        public List<Fonte> buscar(Perfil perfil, String pergunta, Set<GrupoDeAcesso> grupos, int topK) {
+            perfilRecebido = perfil;
+            perguntaRecebida = pergunta;
+            gruposRecebidos = grupos;
+            topKRecebido = topK;
+            return fontes;
+        }
+    }
+
+    static final ParametrosDoRag PARAMETROS = new ParametrosDoRag(4, "rag-v1", "Responda só com base no contexto.");
+    static final Fonte BONUS = new Fonte("doc-1", "Bônus 2027", 0, 0.91, "Meta de bônus da diretoria em 2027: 12%.");
+    static final Fonte PIX = new Fonte("doc-2", "PIX", 3, 0.74, "Limite noturno do PIX: R$ 1.000.");
+
+    static Conversar conversar(ModeloDeChat modelo, BuscaDeTrechos busca) {
+        return new Conversar(modelo, busca, PARAMETROS);
+    }
+
     @Test
     void deveRepassarOsTrechosDoModeloEmOrdem() {
         var modelo = new ModeloFake("Olá", ", ", "mundo");
         var recebidos = new ArrayList<String>();
 
-        new Conversar(modelo).executar(new Solicitante("sub-1", Perfil.ANALISTA), "oi?", recebidos::add);
+        conversar(modelo, new BuscaFake(BONUS)).executar(new Solicitante("sub-1", Perfil.ANALISTA), "oi?", recebidos::add);
 
         assertThat(recebidos).containsExactly("Olá", ", ", "mundo");
     }
 
     @Test
-    void deveChamarOModeloComOPerfilDoSolicitanteEAPergunta() {
-        var modelo = new ModeloFake();
+    void deveBuscarComOsGruposDoPerfilEOTopKConfigurado() {
+        var busca = new BuscaFake();
 
-        new Conversar(modelo).executar(new Solicitante("sub-2", Perfil.GESTOR), "qual o limite?", t -> {});
+        conversar(new ModeloFake(), busca).executar(new Solicitante("s", Perfil.ANALISTA), "qual o limite?", t -> {});
 
-        assertThat(modelo.perfilRecebido).isEqualTo(Perfil.GESTOR);
-        assertThat(modelo.perguntaRecebida).isEqualTo("qual o limite?");
-        assertThat(modelo.instrucoesRecebidas).isEqualTo(Conversar.INSTRUCOES);
+        assertThat(busca.perfilRecebido).isEqualTo(Perfil.ANALISTA);
+        assertThat(busca.gruposRecebidos).isEqualTo(Perfil.ANALISTA.gruposDeAcesso());
+        assertThat(busca.topKRecebido).isEqualTo(4);
     }
 
     @Test
-    void deveMandarAoModeloSoAPerguntaMascarada() {
+    void deveBuscarEPerguntarSoComAPerguntaMascarada() {
         var modelo = new ModeloFake();
+        var busca = new BuscaFake(BONUS);
 
-        new Conversar(modelo).executar(
+        conversar(modelo, busca).executar(
                 new Solicitante("s", Perfil.ANALISTA), "meu CPF é 123.456.789-09 e o e-mail a@b.com", t -> {});
 
-        assertThat(modelo.perguntaRecebida).isEqualTo("meu CPF é [CPF_1] e o e-mail [EMAIL_1]");
+        assertThat(busca.perguntaRecebida).isEqualTo("meu CPF é [CPF_1] e o e-mail [EMAIL_1]");
+        assertThat(modelo.perguntaRecebida).contains("meu CPF é [CPF_1] e o e-mail [EMAIL_1]")
+                .doesNotContain("123.456.789-09").doesNotContain("a@b.com");
     }
 
     @Test
-    void deveDevolverOModeloOUsoEAVersaoDoPromptSemFontesNaFase1() {
-        var resultado = new Conversar(new ModeloFake("a")).executar(new Solicitante("s", Perfil.ANALISTA), "p", t -> {});
+    void deveMandarAoModeloAsInstrucoesDoRagEOContextoComCadaFonteNumerada() {
+        var modelo = new ModeloFake();
+
+        conversar(modelo, new BuscaFake(BONUS, PIX)).executar(new Solicitante("s", Perfil.GESTOR), "qual a meta?", t -> {});
+
+        assertThat(modelo.perfilRecebido).isEqualTo(Perfil.GESTOR);
+        assertThat(modelo.instrucoesRecebidas).isEqualTo("Responda só com base no contexto.");
+        assertThat(modelo.perguntaRecebida)
+                .contains("[1] Bônus 2027 (trecho 0)\nMeta de bônus da diretoria em 2027: 12%.")
+                .contains("[2] PIX (trecho 3)\nLimite noturno do PIX: R$ 1.000.")
+                .endsWith("Pergunta: qual a meta?");
+    }
+
+    @Test
+    void deveDevolverAsFontesEAVersaoDoPromptDoRagQuandoHaContexto() {
+        var resultado = conversar(new ModeloFake("a"), new BuscaFake(BONUS, PIX))
+                .executar(new Solicitante("s", Perfil.GESTOR), "p", t -> {});
 
         assertThat(resultado.modelo()).isEqualTo("modelo-x");
         assertThat(resultado.uso()).isEqualTo(new Uso(12, 3));
-        assertThat(resultado.versaoDoPrompt()).isEqualTo("chat-v1");
-        assertThat(resultado.fontes()).isEmpty();
+        assertThat(resultado.versaoDoPrompt()).isEqualTo("rag-v1");
+        assertThat(resultado.fontes()).containsExactly(BONUS, PIX);
         assertThat(resultado.respondidaSemModelo()).isFalse();
         assertThat(resultado.servidaDoCache()).isFalse();
+    }
+
+    @Test
+    void deveManterOChatSimplesSemFontesQuandoABuscaNaoAchaNada() {
+        var modelo = new ModeloFake("a");
+
+        var resultado = conversar(modelo, new BuscaFake()).executar(new Solicitante("s", Perfil.ANALISTA), "oi", t -> {});
+
+        assertThat(modelo.instrucoesRecebidas).isEqualTo(Conversar.INSTRUCOES);
+        assertThat(modelo.perguntaRecebida).isEqualTo("oi");
+        assertThat(resultado.versaoDoPrompt()).isEqualTo("chat-v1");
+        assertThat(resultado.fontes()).isEmpty();
     }
 }

@@ -225,6 +225,19 @@ input:focus-visible {
   box-shadow: var(--sombra);
 }
 
+/* Fontes da resposta: lista curta com título e score; o painel completo vem depois. */
+.fontes {
+  align-self: flex-start;
+  margin: 0;
+  padding-left: 1.4em;
+  font-size: 0.85em;
+  color: var(--texto-suave);
+}
+
+.fonte-score {
+  font-variant-numeric: tabular-nums;
+}
+
 .troca-respondendo .balao-resposta:not(.digitando)::after {
   content: '▍';
   margin-left: 2px;

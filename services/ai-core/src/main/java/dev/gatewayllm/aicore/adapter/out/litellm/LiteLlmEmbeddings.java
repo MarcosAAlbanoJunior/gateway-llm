@@ -1,5 +1,8 @@
 package dev.gatewayllm.aicore.adapter.out.litellm;
 
+import dev.gatewayllm.aicore.domain.Perfil;
+import java.util.EnumMap;
+import java.util.Map;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.ai.embedding.EmbeddingRequest;
@@ -9,19 +12,34 @@ import org.springframework.ai.openai.OpenAiEmbeddingOptions;
 
 /**
  * Modelos de embedding pelo LiteLLM (ADR-0003), um por chave virtual (ADR-0014). Os trechos da
- * ingestão usam a chave {@code ingestao}. Todo vetor devolvido é conferido contra a dimensão da
+ * ingestão usam a chave {@code ingestao}; a pergunta (busca e, depois, cache) usa a chave do perfil. Todo vetor devolvido é conferido contra a dimensão da
  * coluna do pgvector ({@code EMBEDDING_DIMENSION}, ADR-0016).
  */
 public final class LiteLlmEmbeddings {
 
     private final EmbeddingModel ingestao;
+    private final Map<Perfil, EmbeddingModel> porPerfil;
 
-    private LiteLlmEmbeddings(EmbeddingModel ingestao) {
+    private LiteLlmEmbeddings(EmbeddingModel ingestao, Map<Perfil, EmbeddingModel> porPerfil) {
         this.ingestao = ingestao;
+        this.porPerfil = Map.copyOf(porPerfil);
     }
 
     public static LiteLlmEmbeddings criar(LiteLlmPropriedades props, int dimensao) {
-        return new LiteLlmEmbeddings(cliente(props, props.chaveIngestao(), dimensao));
+        var porPerfil = new EnumMap<Perfil, EmbeddingModel>(Perfil.class);
+        porPerfil.put(Perfil.ANALISTA, cliente(props, props.chaveAnalista(), dimensao));
+        porPerfil.put(Perfil.GESTOR, cliente(props, props.chaveGestor(), dimensao));
+        return new LiteLlmEmbeddings(cliente(props, props.chaveIngestao(), dimensao), porPerfil);
+    }
+
+    /** Modelo do embedding da pergunta, com a chave do perfil. */
+    public EmbeddingModel doPerfil(Perfil perfil) {
+        return porPerfil.get(perfil);
+    }
+
+    /** Um modelo por perfil, para quem precisa de todos (o adapter do pgvector). */
+    public Map<Perfil, EmbeddingModel> porPerfil() {
+        return porPerfil;
     }
 
     /** Modelo dos embeddings dos trechos na ingestão, com a chave {@code ingestao}. */

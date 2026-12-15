@@ -6,10 +6,12 @@ import dev.gatewayllm.aicore.adapter.out.litellm.LiteLlmModeloDeChat;
 import dev.gatewayllm.aicore.adapter.out.litellm.LiteLlmPropriedades;
 import dev.gatewayllm.aicore.adapter.out.pgvector.PgVectorTrechos;
 import dev.gatewayllm.aicore.adapter.out.texto.DivisorPorTokens;
+import dev.gatewayllm.aicore.application.BuscaDeTrechos;
 import dev.gatewayllm.aicore.application.Conversar;
 import dev.gatewayllm.aicore.application.DivisorDeTexto;
 import dev.gatewayllm.aicore.application.IngerirDocumento;
 import dev.gatewayllm.aicore.application.ModeloDeChat;
+import dev.gatewayllm.aicore.application.ParametrosDoRag;
 import dev.gatewayllm.aicore.application.RepositorioDeTrechos;
 import java.time.Clock;
 import java.util.UUID;
@@ -37,8 +39,8 @@ class AiCoreConfig {
     }
 
     @Bean
-    Conversar conversar(ModeloDeChat modelo) {
-        return new Conversar(modelo);
+    Conversar conversar(ModeloDeChat modelo, BuscaDeTrechos busca, RagPropriedades rag) {
+        return new Conversar(modelo, busca, new ParametrosDoRag(rag.topK(), rag.versaoDoPrompt(), rag.instrucoes()));
     }
 
     @Bean
@@ -46,9 +48,10 @@ class AiCoreConfig {
         return LiteLlmEmbeddings.criar(litellm, rag.dimensaoDoEmbedding());
     }
 
+    /** Um adapter só para as duas portas: grava (ingestão) e busca (chat) na mesma tabela. */
     @Bean
-    RepositorioDeTrechos repositorioDeTrechos(JdbcTemplate jdbc, RagPropriedades rag, LiteLlmEmbeddings embeddings) {
-        return new PgVectorTrechos(jdbc, rag.dimensaoDoEmbedding(), embeddings.daIngestao());
+    PgVectorTrechos trechosNoPgvector(JdbcTemplate jdbc, RagPropriedades rag, LiteLlmEmbeddings embeddings) {
+        return new PgVectorTrechos(jdbc, rag.dimensaoDoEmbedding(), embeddings.daIngestao(), embeddings.porPerfil());
     }
 
     @Bean

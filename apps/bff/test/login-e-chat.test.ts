@@ -19,7 +19,7 @@ async function logar(app: Awaited<ReturnType<typeof construirApp>>) {
 }
 
 test('login redireciona ao Keycloak com cookie httpOnly, Secure e SameSite=Lax', async () => {
-  const app = await construirApp({ oidc: oidcDuble().oidc, urlPublica: 'http://localhost:3000', aiCoreUrl: aiCore.url });
+  const app = await construirApp({ limiteDeUpload: 1_000_000, oidc: oidcDuble().oidc, urlPublica: 'http://localhost:3000', aiCoreUrl: aiCore.url });
 
   const inicio = await app.inject({ method: 'GET', url: '/api/auth/login' });
 
@@ -33,7 +33,7 @@ test('login redireciona ao Keycloak com cookie httpOnly, Secure e SameSite=Lax',
 
 test('callback troca o código com o PKCE da sessão e troca o id da sessão', async () => {
   const { oidc, chamadas } = oidcDuble();
-  const app = await construirApp({ oidc, urlPublica: 'http://localhost:3000', aiCoreUrl: aiCore.url });
+  const app = await construirApp({ limiteDeUpload: 1_000_000, oidc, urlPublica: 'http://localhost:3000', aiCoreUrl: aiCore.url });
 
   const { callback, cookieDoLogin, cookie } = await logar(app);
 
@@ -47,6 +47,7 @@ test('callback troca o código com o PKCE da sessão e troca o id da sessão', a
 
 test('chat repassa o access token ao ai-core e devolve o SSE em streaming', async () => {
   const app = await construirApp({
+    limiteDeUpload: 1_000_000,
     oidc: oidcDuble({ accessToken: 'token-x' }).oidc,
     urlPublica: 'http://localhost:3000',
     aiCoreUrl: aiCore.url,
@@ -79,7 +80,7 @@ test('chat repassa o access token ao ai-core e devolve o SSE em streaming', asyn
 });
 
 test('chat sem sessão recebe 401 e não chama o ai-core', async () => {
-  const app = await construirApp({ oidc: oidcDuble().oidc, urlPublica: 'http://localhost:3000', aiCoreUrl: aiCore.url });
+  const app = await construirApp({ limiteDeUpload: 1_000_000, oidc: oidcDuble().oidc, urlPublica: 'http://localhost:3000', aiCoreUrl: aiCore.url });
   const antes = aiCore.requisicoes.length;
 
   const resposta = await app.inject({ method: 'POST', url: '/api/chat', payload: { question: 'oi' } });

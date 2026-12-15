@@ -24,8 +24,9 @@ import org.springframework.web.multipart.MultipartFile;
 
 /**
  * {@code POST /documents}: recebe o arquivo (texto, PDF ou DOCX) e o grupo de acesso e responde com o
- * id do documento e a quantidade de trechos gravados (§5.1). Tipo fora da lista: 415; arquivo sem
- * texto extraível: 422.
+ * id do documento e a quantidade de trechos gravados (§5.1). Grupo ausente ou desconhecido: 400; tipo
+ * fora da lista: 415; arquivo sem texto extraível: 422. Acima de {@code UPLOAD_MAX_BYTES}: 413, em
+ * {@link LimiteDeUpload}.
  */
 @RestController
 class DocumentosController {
@@ -41,12 +42,12 @@ class DocumentosController {
     @PostMapping(path = "/documents", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     ResponseEntity<?> enviar(
             @RequestParam("file") MultipartFile arquivo,
-            @RequestParam("accessGroup") String nomeDoGrupo,
+            @RequestParam(name = "accessGroup", required = false) String nomeDoGrupo,
             @RequestParam(name = "title", required = false) String titulo,
             @AuthenticationPrincipal Jwt jwt)
             throws IOException {
         Solicitante solicitante = SolicitanteDoJwt.converter(jwt);
-        Optional<GrupoDeAcesso> grupo = GrupoDeAcesso.doNome(nomeDoGrupo);
+        Optional<GrupoDeAcesso> grupo = nomeDoGrupo == null ? Optional.empty() : GrupoDeAcesso.doNome(nomeDoGrupo);
         if (grupo.isEmpty()) {
             return erro(HttpStatus.BAD_REQUEST, "grupo_invalido");
         }

@@ -1,4 +1,4 @@
-import { Readable } from 'node:stream';
+import { pipeline, Readable, Transform } from 'node:stream';
 import type { ReadableStream as StreamDoNode } from 'node:stream/web';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import cookie from '@fastify/cookie';
@@ -27,6 +27,8 @@ export interface OpcoesDoApp {
   urlPublica: string;
   /** URL do ai-core, que recebe o access token no header Authorization (ADR-0009). */
   aiCoreUrl: string;
+  /** Tamanho máximo do pedido de upload, em bytes (UPLOAD_MAX_BYTES, o mesmo do ai-core). */
+  limiteDeUpload: number;
   /** Pasta do build do web, servida na mesma origem (ADR-0013). Sem ela, só /api. */
   webDist?: string;
   sessoes?: Sessoes;
@@ -159,6 +161,34 @@ export async function construirApp(opcoes: OpcoesDoApp): Promise<FastifyInstance
       if (origem !== undefined && origem !== new URL(opcoes.urlPublica).origin) {
         return reply.code(403).send({ error: 'origem_invalida' });
       }
+      // Acima do limite: 413 sem repassar nada. O tamanho declarado já decide; sem ele, o contador
+      // corta o stream no byte que passa do limite e o pedido ao ai-core é abortado. O resto do corpo
+      // o Node descarta depois da resposta: fechar a conexão no meio do envio faria o browser ver erro
+      // de rede em vez do 413.
+      const grandeDemais = () => reply.code(413).send({ error: 'arquivo_grande_demais' });
+      const declarado = Number(req.headers['content-length']);
+      if (Number.isFinite(declarado) && declarado > opcoes.limiteDeUpload) {
+        return grandeDemais();
+      }
+      const aborto = new AbortController();
+      let contados = 0;
+      let excedeu = false;
+      const contador = new Transform({
+        transform(pedaco: Buffer, _codificacao, seguir) {
+          contados += pedaco.length;
+          if (contados > opcoes.limiteDeUpload) {
+            excedeu = true;
+            aborto.abort();
+            return seguir(new Error('upload acima do limite'));
+          }
+          seguir(null, pedaco);
+        },
+      });
+      // pipeline, e não pipe: se o cliente desiste no meio, o contador é destruído e o pedido ao
+      // ai-core é abortado, em vez de ficar esperando o resto do corpo.
+      pipeline(req.raw, contador, (erro) => {
+        if (erro) aborto.abort();
+      });
       // Corpo em stream exige duplex 'half', que o tipo RequestInit do TypeScript ainda não tem.
       const pedido: RequestInit & { duplex: 'half' } = {
         method: 'POST',
@@ -166,10 +196,17 @@ export async function construirApp(opcoes: OpcoesDoApp): Promise<FastifyInstance
           authorization: `Bearer ${req.tokens!.accessToken}`,
           'content-type': req.headers['content-type']!,
         },
-        body: Readable.toWeb(req.raw) as ReadableStream<Uint8Array>,
+        body: Readable.toWeb(contador) as ReadableStream<Uint8Array>,
         duplex: 'half',
+        signal: aborto.signal,
       };
-      const resposta = await fetch(new URL('/documents', opcoes.aiCoreUrl), pedido);
+      let resposta: Response;
+      try {
+        resposta = await fetch(new URL('/documents', opcoes.aiCoreUrl), pedido);
+      } catch {
+        if (excedeu) return grandeDemais();
+        return reply.code(502).send({ error: 'ai_core_indisponivel' });
+      }
       reply.code(resposta.status);
       reply.header('content-type', resposta.headers.get('content-type') ?? 'application/json');
       return reply.send(Buffer.from(await resposta.arrayBuffer()));

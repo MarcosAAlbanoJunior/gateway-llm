@@ -22,6 +22,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.test.context.TestPropertySource;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -29,7 +30,11 @@ import tools.jackson.databind.json.JsonMapper;
  * trechos trocado por um dublê em memória (o banco fica para o teste do adapter).
  */
 @ServidorDeTeste
+@TestPropertySource(properties = "UPLOAD_MAX_BYTES=" + DocumentosHttpTest.LIMITE)
 class DocumentosHttpTest {
+
+    /** Limite de upload deste teste, pequeno para o 413 não exigir arquivo grande. */
+    static final int LIMITE = 4096;
 
     static final TokensDeTeste TOKENS = new TokensDeTeste();
     static final List<TrechoDeDocumento> GRAVADOS = new CopyOnWriteArrayList<>();
@@ -127,6 +132,45 @@ class DocumentosHttpTest {
 
         assertThat(resposta.statusCode()).isEqualTo(403);
         assertThat(resposta.body()).contains("grupo_fora_do_alcance");
+        assertThat(GRAVADOS).isEmpty();
+    }
+
+    @Test
+    void deveRecusarCom413ArquivoAcimaDoLimiteSemGravarNada() throws Exception {
+        var resposta = enviar(TOKENS.comPapeis("gestor"),
+                arquivo("grande.txt", "text/plain", "a".repeat(LIMITE + 1)), campo("accessGroup", "gestores"));
+
+        assertThat(resposta.statusCode()).isEqualTo(413);
+        assertThat(resposta.body()).contains("arquivo_grande_demais");
+        assertThat(GRAVADOS).isEmpty();
+    }
+
+    @Test
+    void deveResponder413MesmoComOCorpoMuitoAcimaDoLimite() throws Exception {
+        // Bem acima dos 2 MB que o Tomcat descarta por padrão antes de fechar a conexão.
+        var resposta = enviar(TOKENS.comPapeis("gestor"),
+                arquivo("enorme.txt", "text/plain", "a".repeat(3 * 1024 * 1024)), campo("accessGroup", "gestores"));
+
+        assertThat(resposta.statusCode()).isEqualTo(413);
+        assertThat(GRAVADOS).isEmpty();
+    }
+
+    @Test
+    void deveRecusarCom400GrupoQueNaoExiste() throws Exception {
+        var resposta = enviar(TOKENS.comPapeis("gestor"),
+                arquivo("a.txt", "text/plain", "texto"), campo("accessGroup", "diretoria"));
+
+        assertThat(resposta.statusCode()).isEqualTo(400);
+        assertThat(resposta.body()).contains("grupo_invalido");
+        assertThat(GRAVADOS).isEmpty();
+    }
+
+    @Test
+    void deveRecusarCom400SemGrupo() throws Exception {
+        var resposta = enviar(TOKENS.comPapeis("gestor"), arquivo("a.txt", "text/plain", "texto"));
+
+        assertThat(resposta.statusCode()).isEqualTo(400);
+        assertThat(resposta.body()).contains("grupo_invalido");
         assertThat(GRAVADOS).isEmpty();
     }
 

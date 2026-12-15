@@ -12,7 +12,7 @@ beforeEach(() => {
 const URL_PUBLICA = 'http://localhost:3000';
 
 async function appLogado(duble = oidcDuble()) {
-  const app = await construirApp({ oidc: duble.oidc, urlPublica: URL_PUBLICA, aiCoreUrl: aiCore.url });
+  const app = await construirApp({ limiteDeUpload: 1_000_000, oidc: duble.oidc, urlPublica: URL_PUBLICA, aiCoreUrl: aiCore.url });
   const inicio = await app.inject({ method: 'GET', url: '/api/auth/login' });
   const callback = await app.inject({
     method: 'GET',
@@ -33,7 +33,7 @@ const perguntar = (app: Awaited<ReturnType<typeof construirApp>>, cookie?: strin
 
 for (const [metodo, url] of [['GET', '/api/me'], ['POST', '/api/chat'], ['GET', '/api/qualquer-coisa']] as const) {
   test(`${metodo} ${url} sem sessão responde 401`, async () => {
-    const app = await construirApp({ oidc: oidcDuble().oidc, urlPublica: URL_PUBLICA, aiCoreUrl: aiCore.url });
+    const app = await construirApp({ limiteDeUpload: 1_000_000, oidc: oidcDuble().oidc, urlPublica: URL_PUBLICA, aiCoreUrl: aiCore.url });
 
     const resposta = await app.inject({ method: metodo, url });
 
@@ -42,7 +42,7 @@ for (const [metodo, url] of [['GET', '/api/me'], ['POST', '/api/chat'], ['GET', 
 }
 
 test('cookie desconhecido conta como sem sessão', async () => {
-  const app = await construirApp({ oidc: oidcDuble().oidc, urlPublica: URL_PUBLICA, aiCoreUrl: aiCore.url });
+  const app = await construirApp({ limiteDeUpload: 1_000_000, oidc: oidcDuble().oidc, urlPublica: URL_PUBLICA, aiCoreUrl: aiCore.url });
 
   assert.equal((await app.inject({ method: 'GET', url: '/api/me', headers: { cookie: 'sessao=inventado' } })).statusCode, 401);
 });
@@ -92,7 +92,7 @@ test('/api/me troca o 401 do ai-core por 502, para o web não voltar ao login em
 });
 
 test('/api/me responde 502 quando o ai-core não responde', async () => {
-  const app = await construirApp({ oidc: oidcDuble().oidc, urlPublica: URL_PUBLICA, aiCoreUrl: 'http://127.0.0.1:9' });
+  const app = await construirApp({ limiteDeUpload: 1_000_000, oidc: oidcDuble().oidc, urlPublica: URL_PUBLICA, aiCoreUrl: 'http://127.0.0.1:9' });
   const inicio = await app.inject({ method: 'GET', url: '/api/auth/login' });
   const callback = await app.inject({
     method: 'GET',
@@ -156,7 +156,7 @@ test('logout encerra a sessão, apaga o cookie e devolve a URL de logout do Keyc
 });
 
 test('logout sem sessão volta para a página inicial', async () => {
-  const app = await construirApp({ oidc: oidcDuble().oidc, urlPublica: URL_PUBLICA, aiCoreUrl: aiCore.url });
+  const app = await construirApp({ limiteDeUpload: 1_000_000, oidc: oidcDuble().oidc, urlPublica: URL_PUBLICA, aiCoreUrl: aiCore.url });
 
   const resposta = await app.inject({ method: 'POST', url: '/api/auth/logout' });
 

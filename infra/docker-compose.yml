@@ -160,6 +160,7 @@ services:
       AICORE_DB_URL: jdbc:postgresql://postgres:5432/aicore
       AICORE_DB_PASSWORD: ${AICORE_DB_PASSWORD:?defina AICORE_DB_PASSWORD no .env}
       EMBEDDING_DIMENSION: ${EMBEDDING_DIMENSION:?defina EMBEDDING_DIMENSION no .env}
+      UPLOAD_MAX_BYTES: ${UPLOAD_MAX_BYTES:?defina UPLOAD_MAX_BYTES no .env}
       KEYCLOAK_ISSUER: http://localhost:8080/realms/gateway-llm
       KEYCLOAK_JWKS_URI: http://keycloak:8080/realms/gateway-llm/protocol/openid-connect/certs
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
@@ -196,6 +197,7 @@ services:
     image: gateway-llm/bff:dev
     environment:
       KC_BFF_CLIENT_SECRET: ${KC_BFF_CLIENT_SECRET:?defina KC_BFF_CLIENT_SECRET no .env}
+      UPLOAD_MAX_BYTES: ${UPLOAD_MAX_BYTES:?defina UPLOAD_MAX_BYTES no .env}
       # Discovery por dentro da rede; o emissor esperado é o público (KC_HOSTNAME do keycloak).
       KEYCLOAK_ISSUER: http://localhost:8080/realms/gateway-llm
       KEYCLOAK_DISCOVERY_URL: http://keycloak:8080/realms/gateway-llm/.well-known/openid-configuration

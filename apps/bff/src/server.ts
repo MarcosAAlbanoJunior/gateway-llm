@@ -10,6 +10,11 @@ function exigir(nome: string): string {
   return valor;
 }
 
+const limiteDeUpload = Number(exigir('UPLOAD_MAX_BYTES'));
+if (!Number.isSafeInteger(limiteDeUpload) || limiteDeUpload <= 0) {
+  throw new Error('UPLOAD_MAX_BYTES precisa ser um número inteiro de bytes, maior que zero');
+}
+
 const urlPublica = process.env.BFF_URL_PUBLICA ?? 'http://localhost:3000';
 const oidc = await criarOidc({
   emissor: process.env.KEYCLOAK_ISSUER ?? 'http://localhost:8080/realms/gateway-llm',
@@ -24,6 +29,7 @@ const app = await construirApp({
   oidc,
   urlPublica,
   aiCoreUrl: process.env.AI_CORE_URL ?? 'http://localhost:8090',
+  limiteDeUpload,
   webDist: process.env.WEB_DIST ?? fileURLToPath(new URL('../../web/dist', import.meta.url)),
 });
 

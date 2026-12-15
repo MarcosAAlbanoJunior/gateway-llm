@@ -55,6 +55,11 @@
 			<groupId>org.springframework.ai</groupId>
 			<artifactId>spring-ai-openai</artifactId>
 		</dependency>
+		<!-- Extração de texto de PDF e DOCX na ingestão (§5.1). -->
+		<dependency>
+			<groupId>org.springframework.ai</groupId>
+			<artifactId>spring-ai-tika-document-reader</artifactId>
+		</dependency>
 		<!-- Chunks e embeddings no pgvector (ADR-0004); o schema vem do Flyway (ADR-0016). -->
 		<dependency>
 			<groupId>org.springframework.ai</groupId>

@@ -12,18 +12,25 @@ import java.util.Objects;
 import java.util.function.Supplier;
 
 /**
- * Caso de uso da ingestão (§5.1): recusa grupo fora do alcance do perfil (ADR-0011), mascara o texto
- * inteiro e o título, que pode ser o nome do arquivo (ADR-0015), divide em trechos e os grava com os
+ * Caso de uso da ingestão (§5.1): recusa grupo fora do alcance do perfil (ADR-0011), extrai o texto
+ * do arquivo e recusa arquivo sem texto, mascara o texto inteiro e o título, que pode ser o nome do arquivo (ADR-0015), divide em trechos e os grava com os
  * metadados e o {@code sub} do autor.
  */
 public final class IngerirDocumento {
 
+    private final ExtratorDeTexto extrator;
     private final DivisorDeTexto divisor;
     private final RepositorioDeTrechos repositorio;
     private final Clock relogio;
     private final Supplier<String> novoId;
 
-    public IngerirDocumento(DivisorDeTexto divisor, RepositorioDeTrechos repositorio, Clock relogio, Supplier<String> novoId) {
+    public IngerirDocumento(
+            ExtratorDeTexto extrator,
+            DivisorDeTexto divisor,
+            RepositorioDeTrechos repositorio,
+            Clock relogio,
+            Supplier<String> novoId) {
+        this.extrator = Objects.requireNonNull(extrator);
         this.divisor = Objects.requireNonNull(divisor);
         this.repositorio = Objects.requireNonNull(repositorio);
         this.relogio = Objects.requireNonNull(relogio);
@@ -34,7 +41,11 @@ public final class IngerirDocumento {
         if (!solicitante.perfil().gruposDeAcesso().contains(documento.grupo())) {
             throw new GrupoForaDoAlcanceException(solicitante.perfil(), documento.grupo());
         }
-        List<String> pedacos = divisor.dividir(MascaradorDePii.mascarar(documento.texto()));
+        String texto = extrator.extrair(documento.conteudo(), documento.nomeDoArquivo());
+        if (texto == null || texto.isBlank()) {
+            throw new DocumentoSemTextoException();
+        }
+        List<String> pedacos = divisor.dividir(MascaradorDePii.mascarar(texto));
         String titulo = MascaradorDePii.mascarar(documento.titulo());
         String id = novoId.get();
         Instant agora = relogio.instant();

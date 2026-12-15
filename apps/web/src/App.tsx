@@ -80,7 +80,7 @@ export default function App({ navegar = (url) => window.location.assign(url) }: 
             <span className="usuario-avatar" aria-hidden="true">
               {usuario.nome.slice(0, 1).toUpperCase()}
             </span>
-            <span className="usuario-nome">{usuario.perfil ? `${usuario.nome} (${usuario.perfil})` : usuario.nome}</span>
+            <span className="usuario-nome">{`${usuario.nome} (${usuario.perfil})`}</span>
             <button type="button" className="botao-secundario" onClick={sairDaSessao}>
               Sair
             </button>

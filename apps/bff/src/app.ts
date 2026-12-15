@@ -105,7 +105,27 @@ export async function construirApp(opcoes: OpcoesDoApp): Promise<FastifyInstance
     return { redirectTo: logado ? opcoes.oidc.urlDeLogout(idToken) : '/' };
   });
 
-  app.get('/api/me', async (req) => req.tokens!.usuario);
+  // Nome do token; perfil e grupos do ai-core, que tem a regra (ADR-0010). Erro do ai-core passa
+  // adiante com o status dele, sem grupos inventados, exceto o 401: a sessão do BFF é válida, e
+  // mandar o browser ao login daria o mesmo token e o mesmo 401, em loop. Vira 502.
+  app.get('/api/me', async (req, reply) => {
+    let resposta: Response;
+    try {
+      resposta = await fetch(new URL('/me', opcoes.aiCoreUrl), {
+        headers: { authorization: `Bearer ${req.tokens!.accessToken}`, accept: 'application/json' },
+      });
+    } catch {
+      return reply.code(502).send({ error: 'ai_core_indisponivel' });
+    }
+    if (resposta.status === 401) {
+      return reply.code(502).send({ error: 'ai_core_recusou_o_token' });
+    }
+    if (!resposta.ok) {
+      return reply.code(resposta.status).send({ error: 'ai_core_recusou' });
+    }
+    const { profile, groups } = (await resposta.json()) as { profile: string; groups: string[] };
+    return { nome: req.tokens!.usuario.nome, perfil: profile, grupos: groups };
+  });
 
   app.post<{ Body: { question?: unknown } }>('/api/chat', async (req, reply) => {
     const tokens = req.tokens!;

@@ -88,8 +88,6 @@ async function configuracaoPorDescobertaInterna(cfg: ConfigOidc): Promise<client
   return new client.Configuration(metadados, cfg.clientId, cfg.clientSecret);
 }
 
-const PERFIS = ['analista', 'gestor'];
-
 function paraTokens(r: client.TokenEndpointResponse): Tokens {
   return {
     accessToken: r.access_token,
@@ -101,12 +99,10 @@ function paraTokens(r: client.TokenEndpointResponse): Tokens {
 }
 
 /**
- * Nome e perfil para exibição, lidos do access token que acabou de vir do token endpoint. Sem
- * validar a assinatura: não serve para decidir acesso, isso é do ai-core.
+ * Nome para exibição, lido do access token que acabou de vir do token endpoint. Sem validar a
+ * assinatura: não serve para decidir nada. Perfil e grupos vêm do ai-core (GET /me, ADR-0010).
  */
 function usuarioDoToken(accessToken: string): Usuario {
   const payload = JSON.parse(Buffer.from(accessToken.split('.')[1] ?? '', 'base64url').toString('utf8') || '{}');
-  const papeis: unknown[] = payload.realm_access?.roles ?? [];
-  const perfis = PERFIS.filter((p) => papeis.includes(p));
-  return { nome: String(payload.preferred_username ?? payload.sub ?? ''), perfil: perfis.length === 1 ? perfis[0]! : null };
+  return { nome: String(payload.preferred_username ?? payload.sub ?? '') };
 }

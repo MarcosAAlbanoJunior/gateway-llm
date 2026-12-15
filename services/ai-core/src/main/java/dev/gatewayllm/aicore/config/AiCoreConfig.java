@@ -1,14 +1,23 @@
 package dev.gatewayllm.aicore.config;
 
 import dev.gatewayllm.aicore.adapter.in.web.ValidadorDeJwt;
+import dev.gatewayllm.aicore.adapter.out.litellm.LiteLlmEmbeddings;
 import dev.gatewayllm.aicore.adapter.out.litellm.LiteLlmModeloDeChat;
 import dev.gatewayllm.aicore.adapter.out.litellm.LiteLlmPropriedades;
+import dev.gatewayllm.aicore.adapter.out.pgvector.PgVectorTrechos;
+import dev.gatewayllm.aicore.adapter.out.texto.DivisorPorTokens;
 import dev.gatewayllm.aicore.application.Conversar;
+import dev.gatewayllm.aicore.application.DivisorDeTexto;
+import dev.gatewayllm.aicore.application.IngerirDocumento;
 import dev.gatewayllm.aicore.application.ModeloDeChat;
+import dev.gatewayllm.aicore.application.RepositorioDeTrechos;
+import java.time.Clock;
+import java.util.UUID;
 import jakarta.servlet.DispatcherType;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -19,7 +28,7 @@ import org.springframework.security.web.SecurityFilterChain;
 
 /** Liga os adapters ao núcleo. O núcleo não conhece Spring; só esta classe monta as peças. */
 @Configuration
-@EnableConfigurationProperties({LiteLlmPropriedades.class, SegurancaPropriedades.class})
+@EnableConfigurationProperties({LiteLlmPropriedades.class, SegurancaPropriedades.class, RagPropriedades.class})
 class AiCoreConfig {
 
     @Bean
@@ -30,6 +39,26 @@ class AiCoreConfig {
     @Bean
     Conversar conversar(ModeloDeChat modelo) {
         return new Conversar(modelo);
+    }
+
+    @Bean
+    LiteLlmEmbeddings embeddings(LiteLlmPropriedades litellm, RagPropriedades rag) {
+        return LiteLlmEmbeddings.criar(litellm, rag.dimensaoDoEmbedding());
+    }
+
+    @Bean
+    RepositorioDeTrechos repositorioDeTrechos(JdbcTemplate jdbc, RagPropriedades rag, LiteLlmEmbeddings embeddings) {
+        return new PgVectorTrechos(jdbc, rag.dimensaoDoEmbedding(), embeddings.daIngestao());
+    }
+
+    @Bean
+    DivisorDeTexto divisorDeTexto(RagPropriedades rag) {
+        return new DivisorPorTokens(rag.tokensPorTrecho(), rag.tokensDeSobreposicao());
+    }
+
+    @Bean
+    IngerirDocumento ingerirDocumento(DivisorDeTexto divisor, RepositorioDeTrechos repositorio) {
+        return new IngerirDocumento(divisor, repositorio, Clock.systemUTC(), () -> UUID.randomUUID().toString());
     }
 
     @Bean

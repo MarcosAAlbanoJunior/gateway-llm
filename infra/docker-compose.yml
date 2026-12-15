@@ -145,15 +145,21 @@ services:
       timeout: 5s
       retries: 60
 
-  # Núcleo de IA (Fase 1): POST /chat, valida o JWT e chama o LiteLLM com a chave do perfil.
+  # Núcleo de IA: POST /chat e POST /documents; valida o JWT e chama o LiteLLM com a chave do perfil
+  # ou a de ingestão.
   ai-core:
     build: ../services/ai-core
     image: gateway-llm/ai-core:dev
     environment:
       LITELLM_URL: http://litellm:4000
-      # Só as chaves de perfil; nunca a master key (ADR-0014).
+      # Chaves de perfil e de ingestão; nunca a master key (ADR-0014).
       LITELLM_KEY_ANALISTA: ${LITELLM_KEY_ANALISTA:?defina LITELLM_KEY_ANALISTA no .env}
       LITELLM_KEY_GESTOR: ${LITELLM_KEY_GESTOR:?defina LITELLM_KEY_GESTOR no .env}
+      LITELLM_KEY_INGESTAO: ${LITELLM_KEY_INGESTAO:?defina LITELLM_KEY_INGESTAO no .env}
+      # Banco aicore (ADR-0004); o Flyway cria o schema na subida (ADR-0016).
+      AICORE_DB_URL: jdbc:postgresql://postgres:5432/aicore
+      AICORE_DB_PASSWORD: ${AICORE_DB_PASSWORD:?defina AICORE_DB_PASSWORD no .env}
+      EMBEDDING_DIMENSION: ${EMBEDDING_DIMENSION:?defina EMBEDDING_DIMENSION no .env}
       KEYCLOAK_ISSUER: http://localhost:8080/realms/gateway-llm
       KEYCLOAK_JWKS_URI: http://keycloak:8080/realms/gateway-llm/protocol/openid-connect/certs
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
@@ -176,6 +182,8 @@ services:
       litellm-keys:
         condition: service_completed_successfully
       keycloak:
+        condition: service_healthy
+      postgres:
         condition: service_healthy
       otel-collector:
         condition: service_healthy

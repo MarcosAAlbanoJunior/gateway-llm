@@ -128,6 +128,34 @@ export async function construirApp(opcoes: OpcoesDoApp): Promise<FastifyInstance
     return reply.send(Readable.fromWeb(resposta.body as StreamDoNode));
   });
 
+  // Upload: o multipart segue ao ai-core como chegou, em stream, sem parser nem acúmulo (ADR-0013).
+  // O parser que não lê nada vale só neste escopo; as outras rotas continuam recusando multipart.
+  await app.register(async (escopo) => {
+    escopo.addContentTypeParser('multipart/form-data', (_req, _payload, done) => done(null));
+    escopo.post('/api/documents', async (req, reply) => {
+      // Um <form> de outro site manda multipart sem preflight e com o cookie (SameSite=Lax não barra
+      // outra porta de localhost). O browser sempre manda Origin nesse POST; só a nossa passa.
+      const origem = req.headers.origin;
+      if (origem !== undefined && origem !== new URL(opcoes.urlPublica).origin) {
+        return reply.code(403).send({ error: 'origem_invalida' });
+      }
+      // Corpo em stream exige duplex 'half', que o tipo RequestInit do TypeScript ainda não tem.
+      const pedido: RequestInit & { duplex: 'half' } = {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${req.tokens!.accessToken}`,
+          'content-type': req.headers['content-type']!,
+        },
+        body: Readable.toWeb(req.raw) as ReadableStream<Uint8Array>,
+        duplex: 'half',
+      };
+      const resposta = await fetch(new URL('/documents', opcoes.aiCoreUrl), pedido);
+      reply.code(resposta.status);
+      reply.header('content-type', resposta.headers.get('content-type') ?? 'application/json');
+      return reply.send(Buffer.from(await resposta.arrayBuffer()));
+    });
+  });
+
   // Rota de /api que não existe, com sessão: 404 em JSON (sem sessão o hook já respondeu 401).
   app.setNotFoundHandler(async (req, reply) => reply.code(404).send({ error: 'nao_encontrado', path: req.url }));
 

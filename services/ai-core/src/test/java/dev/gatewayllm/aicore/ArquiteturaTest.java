@@ -31,6 +31,8 @@ class ArquiteturaTest {
             .applicationServices("..aicore.application..")
             .adapter("web", "..aicore.adapter.in.web..")
             .adapter("litellm", "..aicore.adapter.out.litellm..")
+            .adapter("pgvector", "..aicore.adapter.out.pgvector..")
+            .adapter("texto", "..aicore.adapter.out.texto..")
             // config é a composição: monta adapters e núcleo, e nada depende dela.
             .ignoreDependency(resideInAPackage("..aicore.config.."), alwaysTrue())
             .withOptionalLayers(true);

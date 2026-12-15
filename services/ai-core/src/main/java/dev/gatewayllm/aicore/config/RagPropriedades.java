@@ -1,0 +1,13 @@
+package dev.gatewayllm.aicore.config;
+
+import org.springframework.boot.context.properties.ConfigurationProperties;
+
+/**
+ * Parâmetros do RAG, ajustáveis sem mudar código.
+ *
+ * @param dimensaoDoEmbedding dimensão da coluna do pgvector, de {@code EMBEDDING_DIMENSION} (ADR-0016)
+ * @param tokensPorTrecho tamanho de cada trecho na ingestão (§5.1)
+ * @param tokensDeSobreposicao tokens repetidos entre trechos vizinhos
+ */
+@ConfigurationProperties("gateway.rag")
+record RagPropriedades(int dimensaoDoEmbedding, int tokensPorTrecho, int tokensDeSobreposicao) {}

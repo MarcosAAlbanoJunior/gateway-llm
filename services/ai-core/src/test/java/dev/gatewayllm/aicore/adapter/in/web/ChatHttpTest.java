@@ -19,7 +19,6 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.micrometer.tracing.test.autoconfigure.AutoConfigureTracing;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
@@ -33,14 +32,7 @@ import tools.jackson.databind.node.ObjectNode;
  * {@code POST /chat} de ponta a ponta dentro do ai-core: servidor real, JWT assinado no teste com
  * as mesmas regras de validação da produção e o modelo trocado por um dublê.
  */
-@SpringBootTest(
-        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = {
-            "gateway.litellm.chave-analista=sk-teste",
-            "gateway.litellm.chave-gestor=sk-teste",
-            // Tracing ligado, mas sem exportar: o traceId do evento final vem do span da requisição.
-            "management.tracing.export.enabled=false"
-        })
+@ServidorDeTeste
 @AutoConfigureTracing
 class ChatHttpTest {
 

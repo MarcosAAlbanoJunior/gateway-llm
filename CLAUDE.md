@@ -15,12 +15,17 @@ Antes de mudar algo, leia `docs/SPEC.md` (o quê e o roteiro por fases) e o índ
   `gateway/litellm/config.yaml`? Rode o gate.
 - Recriar um serviço depois de mudar a config dele: `docker compose -f infra/docker-compose.yml up -d --wait --force-recreate <serviço>`.
 
-## Módulos (Fase 1)
+## Módulos
 
 - Node: o Node 26 vem do mise (`.node-version`). Sem mise, ponha o Node 26 no `PATH` antes de `npm`.
-- Gate do ai-core (`services/ai-core`): `./mvnw verify` de dentro da pasta. Inclui as regras ArchUnit
-  (domínio e aplicação sem Spring, Jakarta, Spring AI ou Reactor; só `config` monta as peças).
-  TIA: `./mvnw -q test -Dtest='<Classe>Test'`.
+- Gate do ai-core (`services/ai-core`): `./mvnw verify` de dentro da pasta, com o Docker de pé. Inclui
+  as regras ArchUnit (domínio e aplicação sem Spring, Jakarta, Spring AI ou Reactor; só `config` monta
+  as peças) e os testes `*IT`, que sobem o Postgres com pgvector por Testcontainers (nada de H2).
+- TIA do ai-core: `./mvnw -q test` roda só os testes unitários, sem Docker, em segundos; uma classe:
+  `./mvnw -q test -Dtest='<Classe>Test'`. Mudou um adapter de banco ou uma migração? Rode o IT dele:
+  `./mvnw -q verify -Dtest=NONE -Dsurefire.failIfNoSpecifiedTests=false -Dit.test='<Classe>IT'`.
+- Schema do banco `aicore`: migrações do Flyway em `services/ai-core/src/main/resources/db/migration`
+  (ADR-0016). Migração aplicada não se edita; mudança é migração nova.
 - Gate do web e do BFF: `npm ci && npm test && npm run build` na raiz. O `build` do BFF é só o
   typecheck: o Node 26 roda o TypeScript direto. TIA: `npm test -w apps/bff` ou `npm test -w apps/web`.
 - O compose sobe ai-core e BFF (com o web) a partir do código: depois de mudar um módulo,
@@ -32,7 +37,8 @@ Antes de mudar algo, leia `docs/SPEC.md` (o quê e o roteiro por fases) e o índ
 - O `iss` dos tokens é sempre `http://localhost:8080/...` (`KC_HOSTNAME`); dentro do compose o
   Keycloak é `keycloak:8080` para discovery, token e JWKS. Não troque um pelo outro.
 - Ponta a ponta: `infra/chat-e2e.sh [analista|gestor] ["pergunta"]` faz o login pelo formulário do
-  Keycloak e imprime o SSE de `POST /api/chat`.
+  Keycloak e imprime o SSE de `POST /api/chat`. Upload: `infra/chat-e2e.sh gestor --upload <arquivo>
+  <grupo> ["título"]` envia por `POST /api/documents` e sai com 1 se o BFF recusar.
 - Eventos do `POST /chat`: `delta` com `{"text": ...}` por trecho e `final` (§5.3) no fim. O JSON do
   `final` é contrato: `services/ai-core/src/test/resources/contrato/evento-final.json`, conferido
   pelo `ChatHttpTest` e pelo `apps/web/src/contrato.test.ts`. Mudou o formato? Mude o arquivo e os

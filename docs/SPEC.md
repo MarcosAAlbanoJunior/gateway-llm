@@ -317,6 +317,7 @@ Cada fase termina com algo funcionando de ponta a ponta.
 - [ ] `web` com a tela de chat.
 
 **Fase 2: RAG com controle de acesso**
+- [ ] Mascaramento de PII (CPF, e-mail e telefone) na ingestão e na pergunta, antes de qualquer gravação no pgvector (ADR-0015).
 - [ ] Ingestão (upload, chunking, embeddings via LiteLLM, pgvector) com grupo de acesso e regra de upload.
 - [ ] Busca com top-k, score mínimo e filtro pelos grupos do perfil.
 - [ ] Fontes devolvidas no evento final e exibidas na tela.
@@ -328,7 +329,6 @@ Cada fase termina com algo funcionando de ponta a ponta.
 - [ ] Dashboards e link "ver trace" no front.
 
 **Fase 4: governança e segurança**
-- [ ] Mascaramento de PII na ingestão e na pergunta, e log de mensagens desligado no LiteLLM.
 - [ ] Orçamento, rate limit e fallback nas chaves virtuais criadas na Fase 1, e evento `budget_exceeded`.
 
 **Fase 5: qualidade e cache**

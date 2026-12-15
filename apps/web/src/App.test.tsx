@@ -61,7 +61,7 @@ function finalCom(fontes: unknown[]) {
 }
 
 describe('tela de chat', () => {
-  it('mostra abaixo da resposta as fontes com título e score', async () => {
+  it('mostra abaixo da resposta o painel de fontes com título, trecho, score e excerto', async () => {
     const sse = respostaControlada();
     fetchFalso(sse.resposta);
     await renderizar();
@@ -69,14 +69,59 @@ describe('tela de chat', () => {
     perguntar('qual a meta?');
     sse.liberar('event:delta\ndata:{"text":"A meta é 12% [1]."}\n\n');
     sse.liberar(finalCom([
-      { documentId: 'd1', title: 'Bônus 2027', chunkIndex: 0, score: 0.8734, excerpt: 'Meta de bônus…' },
-      { documentId: 'd2', title: 'PIX', chunkIndex: 3, score: 0.5, excerpt: 'Limite…' },
+      { documentId: 'd1', title: 'Bônus 2027', chunkIndex: 0, score: 0.8734, excerpt: 'Meta de bônus 2027: 12%.' },
+      { documentId: 'd2', title: 'PIX', chunkIndex: 3, score: 0.5, excerpt: 'Limite do PIX noturno.' },
     ]));
     sse.fechar();
 
     const fontes = await screen.findByRole('list', { name: 'Fontes' });
-    const itens = within(fontes).getAllByRole('listitem').map((li) => li.textContent);
-    expect(itens).toEqual(['Bônus 2027 · 0.87', 'PIX · 0.50']);
+    const [primeira, segunda] = within(fontes).getAllByRole('listitem');
+    expect(within(primeira!).getByText('Bônus 2027')).toBeDefined();
+    expect(within(primeira!).getByText('trecho 0')).toBeDefined();
+    expect(within(primeira!).getByText('0.87')).toBeDefined();
+    expect(within(primeira!).getByText('Meta de bônus 2027: 12%.')).toBeDefined();
+    expect(within(segunda!).getByText('trecho 3')).toBeDefined();
+    expect(within(segunda!).getByText('0.50')).toBeDefined();
+  });
+
+  it('o excerto começa recolhido e expande ao clicar', async () => {
+    const sse = respostaControlada();
+    fetchFalso(sse.resposta);
+    await renderizar();
+
+    perguntar('qual a meta?');
+    sse.liberar(finalCom([
+      { documentId: 'd1', title: 'Bônus 2027', chunkIndex: 0, score: 0.9, excerpt: 'Meta de bônus 2027: 12%.' },
+      { documentId: 'd2', title: 'PIX', chunkIndex: 1, score: 0.8, excerpt: 'Limite do PIX noturno.' },
+    ]));
+    sse.fechar();
+
+    const [excerto, outro] = await screen.findAllByRole('button', { name: /^Meta de bônus|^Limite do PIX/ });
+    expect(excerto!.getAttribute('aria-expanded')).toBe('false');
+    expect(excerto!.className).toContain('recolhido');
+
+    fireEvent.click(excerto!);
+
+    expect(excerto!.getAttribute('aria-expanded')).toBe('true');
+    expect(excerto!.className).not.toContain('recolhido');
+    expect(outro!.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('indica quando a resposta veio sem consulta ao modelo', async () => {
+    const sse = respostaControlada();
+    fetchFalso(sse.resposta);
+    await renderizar();
+
+    perguntar('qual o bônus dos gestores?');
+    sse.liberar('event:delta\ndata:{"text":"Não encontrei informação sobre isso nos documentos."}\n\n');
+    sse.liberar(`event:final\ndata:${JSON.stringify({
+      traceId: 'a'.repeat(32), model: '', promptVersion: 'rag-v1', usage: { inputTokens: 0, outputTokens: 0 },
+      sources: [], answeredWithoutModel: true, servedFromCache: false,
+    })}\n\n`);
+    sse.fechar();
+
+    expect(await screen.findByText(/sem consulta ao modelo/i)).toBeDefined();
+    expect(screen.queryByRole('list', { name: 'Fontes' })).toBeNull();
   });
 
   it('não mostra fontes quando a resposta vem sem fontes', async () => {
@@ -92,6 +137,7 @@ describe('tela de chat', () => {
     expect(await screen.findByText('Olá')).toBeDefined();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Perguntar' })).toHaveProperty('disabled', false));
     expect(screen.queryByRole('list', { name: 'Fontes' })).toBeNull();
+    expect(screen.queryByText(/sem consulta ao modelo/i)).toBeNull();
   });
 
   it('mostra a resposta crescendo conforme os deltas chegam', async () => {

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { buscarUsuario, SemSessao, sair, type Usuario } from './api.ts';
 import { perguntar } from './chat.ts';
+import type { Fonte } from './contrato.ts';
 
 /** Uma troca da conversa. A resposta cresce enquanto o estado é "respondendo". */
 interface Troca {
@@ -9,6 +10,8 @@ interface Troca {
   resposta: string;
   estado: 'respondendo' | 'pronta' | 'erro';
   erro?: string;
+  /** Trechos de documento usados na resposta, do evento final. */
+  fontes?: Fonte[];
 }
 
 const LOGIN = '/api/auth/login';
@@ -49,8 +52,8 @@ export default function App({ navegar = (url) => window.location.assign(url) }: 
     setTrocas((atuais) => [...atuais, { id, pergunta: texto, resposta: '', estado: 'respondendo' }]);
     setPergunta('');
     try {
-      await perguntar(texto, (trecho) => atualizar(id, (t) => ({ resposta: t.resposta + trecho })));
-      atualizar(id, () => ({ estado: 'pronta' }));
+      const final = await perguntar(texto, (trecho) => atualizar(id, (t) => ({ resposta: t.resposta + trecho })));
+      atualizar(id, () => ({ estado: 'pronta', fontes: final.sources }));
     } catch (erro) {
       const mensagem = tratar(erro);
       atualizar(id, () => ({ estado: 'erro', erro: mensagem ?? 'sessão encerrada' }));
@@ -97,6 +100,15 @@ export default function App({ navegar = (url) => window.location.assign(url) }: 
             <li key={t.id} className={`troca troca-${t.estado}`}>
               <p className="balao balao-pergunta">{t.pergunta}</p>
               {t.resposta && <p className="balao balao-resposta">{t.resposta}</p>}
+              {t.fontes && t.fontes.length > 0 && (
+                <ol className="fontes" aria-label="Fontes">
+                  {t.fontes.map((f) => (
+                    <li key={`${f.documentId}-${f.chunkIndex}`}>
+                      <span className="fonte-titulo">{f.title}</span> · <span className="fonte-score">{f.score.toFixed(2)}</span>
+                    </li>
+                  ))}
+                </ol>
+              )}
               {t.estado === 'respondendo' && !t.resposta && (
                 <p className="balao balao-resposta digitando" aria-label="respondendo">
                   <span />

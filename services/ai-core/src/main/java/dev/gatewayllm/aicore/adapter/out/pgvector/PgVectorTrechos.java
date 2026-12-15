@@ -1,27 +1,45 @@
 package dev.gatewayllm.aicore.adapter.out.pgvector;
 
+import dev.gatewayllm.aicore.application.BuscaDeTrechos;
 import dev.gatewayllm.aicore.application.RepositorioDeTrechos;
+import dev.gatewayllm.aicore.domain.Fonte;
+import dev.gatewayllm.aicore.domain.GrupoDeAcesso;
+import dev.gatewayllm.aicore.domain.Perfil;
 import dev.gatewayllm.aicore.domain.TrechoDeDocumento;
+import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.embedding.EmbeddingModel;
+import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
+import org.springframework.ai.vectorstore.filter.FilterExpressionBuilder;
 import org.springframework.ai.vectorstore.pgvector.PgVectorStore;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
  * Trechos no pgvector pelo {@code PgVectorStore} do Spring AI (ADR-0004). O schema vem do Flyway
- * (ADR-0016), por isso o store não cria nada. Ao gravar, o embedding usa o modelo da chave
- * {@code ingestao} (ADR-0014).
+ * (ADR-0016), por isso o store não cria nada. Um store por chave do LiteLLM, todos na mesma tabela:
+ * ao gravar, o embedding usa a chave {@code ingestao}; ao buscar, a do perfil (ADR-0014). A busca
+ * filtra por {@code access_group} na mesma query da similaridade (ADR-0005).
  */
-public final class PgVectorTrechos implements RepositorioDeTrechos {
+public final class PgVectorTrechos implements RepositorioDeTrechos, BuscaDeTrechos {
 
     private final VectorStore ingestao;
+    private final Map<Perfil, VectorStore> porPerfil = new EnumMap<>(Perfil.class);
 
-    public PgVectorTrechos(JdbcTemplate jdbc, int dimensao, EmbeddingModel embeddingsDaIngestao) {
+    public PgVectorTrechos(
+            JdbcTemplate jdbc, int dimensao, EmbeddingModel embeddingsDaIngestao, Map<Perfil, EmbeddingModel> embeddingsPorPerfil) {
         this.ingestao = store(jdbc, dimensao, embeddingsDaIngestao);
+        for (Perfil perfil : Perfil.values()) {
+            EmbeddingModel modelo = embeddingsPorPerfil.get(perfil);
+            if (modelo == null) {
+                throw new IllegalArgumentException("sem modelo de embedding para o perfil " + perfil.papel());
+            }
+            porPerfil.put(perfil, store(jdbc, dimensao, modelo));
+        }
     }
 
     private static VectorStore store(JdbcTemplate jdbc, int dimensao, EmbeddingModel embeddings) {
@@ -38,6 +56,31 @@ public final class PgVectorTrechos implements RepositorioDeTrechos {
             return;
         }
         ingestao.add(trechos.stream().map(PgVectorTrechos::documento).toList());
+    }
+
+    @Override
+    public List<Fonte> buscar(Perfil perfil, String pergunta, Set<GrupoDeAcesso> grupos, int topK) {
+        if (grupos.isEmpty()) {
+            throw new IllegalArgumentException("a busca exige ao menos um grupo de acesso");
+        }
+        Object[] nomes = grupos.stream().map(GrupoDeAcesso::nome).sorted().toArray();
+        var pedido = SearchRequest.builder()
+                .query(pergunta)
+                .topK(topK)
+                .similarityThresholdAll()
+                .filterExpression(new FilterExpressionBuilder().in(Metadados.ACCESS_GROUP, nomes).build())
+                .build();
+        return porPerfil.get(perfil).similaritySearch(pedido).stream().map(PgVectorTrechos::fonte).toList();
+    }
+
+    private static Fonte fonte(Document d) {
+        Map<String, Object> m = d.getMetadata();
+        return new Fonte(
+                String.valueOf(m.get(Metadados.DOCUMENT_ID)),
+                String.valueOf(m.get(Metadados.TITLE)),
+                ((Number) m.get(Metadados.CHUNK_INDEX)).intValue(),
+                d.getScore() == null ? 0 : d.getScore(),
+                d.getText());
     }
 
     private static Document documento(TrechoDeDocumento t) {

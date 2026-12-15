@@ -2,9 +2,11 @@ package dev.gatewayllm.aicore.adapter.in.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.gatewayllm.aicore.application.BuscaDeTrechos;
 import dev.gatewayllm.aicore.application.ModeloDeChat;
 import dev.gatewayllm.aicore.application.RespostaDoModelo;
 import dev.gatewayllm.aicore.application.Uso;
+import dev.gatewayllm.aicore.domain.Fonte;
 import dev.gatewayllm.aicore.domain.Perfil;
 import java.io.IOException;
 import java.net.URI;
@@ -15,6 +17,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -61,6 +64,22 @@ class ChatHttpTest {
         }
     }
 
+    /** Pergunta que a busca dublê responde com uma fonte; as outras não acham nada. */
+    static final String PERGUNTA_COM_FONTE = "qual o limite do PIX noturno?";
+
+    static final Fonte FONTE_PIX = new Fonte(
+            "doc-123", "Política de limites PIX", 4, 0.87, "O limite diário no período noturno é de R$ 1.000,00.");
+
+    @TestConfiguration
+    static class BuscaDuble {
+
+        @Bean
+        @Primary
+        BuscaDeTrechos buscaDuble() {
+            return (perfil, pergunta, grupos, topK) -> pergunta.equals(PERGUNTA_COM_FONTE) ? List.of(FONTE_PIX) : List.of();
+        }
+    }
+
     @LocalServerPort
     int porta;
 
@@ -68,10 +87,15 @@ class ChatHttpTest {
     JwtDecoder decoder;
 
     HttpResponse<String> postarChat(String token) throws IOException, InterruptedException {
+        return postarChat(token, "oi?");
+    }
+
+    HttpResponse<String> postarChat(String token, String pergunta) throws IOException, InterruptedException {
+        String corpo = JsonMapper.shared().writeValueAsString(Map.of("question", pergunta));
         var req = HttpRequest.newBuilder(URI.create("http://localhost:" + porta + "/chat"))
                 .header("Content-Type", "application/json")
                 .header("Accept", "text/event-stream")
-                .POST(HttpRequest.BodyPublishers.ofString("{\"question\":\"oi?\"}"));
+                .POST(HttpRequest.BodyPublishers.ofString(corpo));
         if (token != null) {
             req.header("Authorization", "Bearer " + token);
         }
@@ -92,20 +116,29 @@ class ChatHttpTest {
     }
 
     /**
-     * Teste de contrato do evento final (§5.3): nomes, tipos e presença de cada campo são os de
-     * {@code contrato/evento-final.json}, o mesmo arquivo que o teste do tipo TypeScript em apps/web
-     * lê. Só o {@code traceId} muda a cada requisição: confere o formato e compara o resto.
+     * Testes de contrato do evento final (§5.3): nomes, tipos e presença de cada campo são os dos
+     * arquivos em {@code contrato/}, os mesmos que o teste do tipo TypeScript em apps/web lê. Só o
+     * {@code traceId} muda a cada requisição: confere o formato e compara o resto.
      */
     @Test
     void deveTerminarComOEventoFinalDoContrato() throws Exception {
-        var resposta = postarChat(TOKENS.comPapeis("analista"));
+        conferirContrato("oi?", "/contrato/evento-final.json");
+    }
+
+    @Test
+    void deveTerminarComOEventoFinalComFontesDoContrato() throws Exception {
+        conferirContrato(PERGUNTA_COM_FONTE, "/contrato/evento-final-com-fontes.json");
+    }
+
+    private void conferirContrato(String pergunta, String arquivoDoContrato) throws Exception {
+        var resposta = postarChat(TOKENS.comPapeis("analista"), pergunta);
         var finais = EventosSse.ler(resposta.body()).stream().filter(e -> e.nome().equals("final")).toList();
         assertThat(finais).hasSize(1);
 
         JsonMapper json = JsonMapper.builder().build();
         ObjectNode recebido = (ObjectNode) json.readTree(finais.getFirst().dados());
         ObjectNode contrato;
-        try (var arquivo = getClass().getResourceAsStream("/contrato/evento-final.json")) {
+        try (var arquivo = getClass().getResourceAsStream(arquivoDoContrato)) {
             contrato = (ObjectNode) json.readTree(arquivo);
         }
 

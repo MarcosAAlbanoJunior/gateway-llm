@@ -53,7 +53,47 @@ function perguntar(texto: string) {
   fireEvent.click(screen.getByRole('button', { name: 'Perguntar' }));
 }
 
+function finalCom(fontes: unknown[]) {
+  return `event:final\ndata:${JSON.stringify({
+    traceId: 'a'.repeat(32), model: 'chat', promptVersion: 'rag-v1', usage: { inputTokens: 1, outputTokens: 2 },
+    sources: fontes, answeredWithoutModel: false, servedFromCache: false,
+  })}\n\n`;
+}
+
 describe('tela de chat', () => {
+  it('mostra abaixo da resposta as fontes com título e score', async () => {
+    const sse = respostaControlada();
+    fetchFalso(sse.resposta);
+    await renderizar();
+
+    perguntar('qual a meta?');
+    sse.liberar('event:delta\ndata:{"text":"A meta é 12% [1]."}\n\n');
+    sse.liberar(finalCom([
+      { documentId: 'd1', title: 'Bônus 2027', chunkIndex: 0, score: 0.8734, excerpt: 'Meta de bônus…' },
+      { documentId: 'd2', title: 'PIX', chunkIndex: 3, score: 0.5, excerpt: 'Limite…' },
+    ]));
+    sse.fechar();
+
+    const fontes = await screen.findByRole('list', { name: 'Fontes' });
+    const itens = within(fontes).getAllByRole('listitem').map((li) => li.textContent);
+    expect(itens).toEqual(['Bônus 2027 · 0.87', 'PIX · 0.50']);
+  });
+
+  it('não mostra fontes quando a resposta vem sem fontes', async () => {
+    const sse = respostaControlada();
+    fetchFalso(sse.resposta);
+    await renderizar();
+
+    perguntar('oi');
+    sse.liberar('event:delta\ndata:{"text":"Olá"}\n\n');
+    sse.liberar(FINAL);
+    sse.fechar();
+
+    expect(await screen.findByText('Olá')).toBeDefined();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Perguntar' })).toHaveProperty('disabled', false));
+    expect(screen.queryByRole('list', { name: 'Fontes' })).toBeNull();
+  });
+
   it('mostra a resposta crescendo conforme os deltas chegam', async () => {
     const sse = respostaControlada();
     const falso = fetchFalso(sse.resposta);

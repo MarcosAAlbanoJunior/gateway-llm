@@ -12,16 +12,18 @@ import java.util.regex.Pattern;
  * aparição por tipo, e o mesmo valor recebe sempre o mesmo marcador, ainda que escrito de outro jeito
  * (com ou sem pontuação, maiúsculas no e-mail).
  *
- * <p>Telefone sem DDD só é reconhecido como celular com hífen ({@code 98765-4321}), para não confundir
- * intervalos como {@code 2025-2026}. Onze dígitos soltos são CPF se o dígito verificador conferir e
- * celular se tiverem DDD e começarem por 9; senão ficam como estão.
+ * <p>Com DDD, o número pode vir separado por hífen ou espaço ({@code 98765-4321}, {@code 3456 7890}) ou,
+ * se for celular, sem separador ({@code 987654321}). Telefone sem DDD só é reconhecido como celular com
+ * hífen ({@code 98765-4321}), para não confundir intervalos como {@code 2025-2026}. Onze dígitos soltos
+ * são CPF se o dígito verificador conferir e celular se tiverem DDD e começarem por 9; senão ficam como
+ * estão.
  */
 public final class MascaradorDePii {
 
     private static final String EMAIL = "(?<email>[\\w.%+-]+@[\\w-]+(?:\\.[\\w-]+)+)";
     private static final String CPF = "(?<cpf>\\d{3}\\.\\d{3}\\.\\d{3}-\\d{2})";
     private static final String TELEFONE = "(?<telefone>"
-            + "(?:\\+55[\\s-]?)?(?:\\(\\d{2}\\)\\s?|\\d{2}[\\s-])\\d{4,5}-\\d{4}"
+            + "(?:\\+55[\\s-]?)?(?:\\(\\d{2}\\)\\s?|\\d{2}[\\s-])(?:\\d{4,5}[\\s-]\\d{4}|9\\d{8})"
             + "|9\\d{4}-\\d{4}"
             + "|\\+55\\d{10,11})";
     private static final String ONZE_DIGITOS = "(?<onze>\\d{11})";

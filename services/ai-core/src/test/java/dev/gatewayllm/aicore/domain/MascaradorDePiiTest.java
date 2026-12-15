@@ -36,7 +36,13 @@ class MascaradorDePiiTest {
         "+55 (11) 3456-7890",
         "98765-4321",
         "+5511987654321",
-        "11987654321"
+        "11987654321",
+        "+55 11 987654321",
+        "11 987654321",
+        "(11) 987654321",
+        "+55 (11) 98765 4321",
+        "11 98765 4321",
+        "+55 11 3456 7890"
     })
     void deveTrocarTelefoneComESemDddEComESemMais55(String telefone) {
         assertThat(mascarar("ligue " + telefone + " amanhã")).isEqualTo("ligue [TELEFONE_1] amanhã");
@@ -72,6 +78,8 @@ class MascaradorDePiiTest {
         "lote 12345678909x",
         "em 14/12/2026",
         "de 2025-2026",
+        "de 2025 2026",
+        "entre 2019 e 2026",
         "R$ 1.234.567,89",
         "CEP 01310-100",
         "protocolo 12345678901"

@@ -6,9 +6,11 @@ import dev.gatewayllm.aicore.adapter.out.litellm.LiteLlmModeloDeChat;
 import dev.gatewayllm.aicore.adapter.out.litellm.LiteLlmPropriedades;
 import dev.gatewayllm.aicore.adapter.out.pgvector.PgVectorTrechos;
 import dev.gatewayllm.aicore.adapter.out.texto.DivisorPorTokens;
+import dev.gatewayllm.aicore.adapter.out.texto.ExtratorTika;
 import dev.gatewayllm.aicore.application.BuscaDeTrechos;
 import dev.gatewayllm.aicore.application.Conversar;
 import dev.gatewayllm.aicore.application.DivisorDeTexto;
+import dev.gatewayllm.aicore.application.ExtratorDeTexto;
 import dev.gatewayllm.aicore.application.IngerirDocumento;
 import dev.gatewayllm.aicore.application.ModeloDeChat;
 import dev.gatewayllm.aicore.application.ParametrosDoRag;
@@ -60,8 +62,13 @@ class AiCoreConfig {
     }
 
     @Bean
-    IngerirDocumento ingerirDocumento(DivisorDeTexto divisor, RepositorioDeTrechos repositorio) {
-        return new IngerirDocumento(divisor, repositorio, Clock.systemUTC(), () -> UUID.randomUUID().toString());
+    ExtratorDeTexto extratorDeTexto() {
+        return new ExtratorTika();
+    }
+
+    @Bean
+    IngerirDocumento ingerirDocumento(ExtratorDeTexto extrator, DivisorDeTexto divisor, RepositorioDeTrechos repositorio) {
+        return new IngerirDocumento(extrator, divisor, repositorio, Clock.systemUTC(), () -> UUID.randomUUID().toString());
     }
 
     @Bean

@@ -131,11 +131,22 @@ class DocumentosHttpTest {
     }
 
     @Test
-    void deveRecusarCom415ArquivoQueNaoETexto() throws Exception {
+    void deveRecusarCom415ArquivoDeTipoForaDaLista() throws Exception {
         var resposta = enviar(TOKENS.comPapeis("gestor"),
-                arquivo("planilha.xlsx", "application/vnd.ms-excel", "x"), campo("accessGroup", "gestores"));
+                arquivo("dados.csv", "text/csv", "a,b\n1,2"), campo("accessGroup", "gestores"));
 
         assertThat(resposta.statusCode()).isEqualTo(415);
+        assertThat(resposta.body()).contains("tipo_nao_suportado");
+        assertThat(GRAVADOS).isEmpty();
+    }
+
+    @Test
+    void deveRecusarCom422ArquivoSemTexto() throws Exception {
+        var resposta = enviar(TOKENS.comPapeis("gestor"),
+                arquivo("vazio.txt", "text/plain", "   "), campo("accessGroup", "gestores"));
+
+        assertThat(resposta.statusCode()).isEqualTo(422);
+        assertThat(resposta.body()).contains("documento_sem_texto");
         assertThat(GRAVADOS).isEmpty();
     }
 

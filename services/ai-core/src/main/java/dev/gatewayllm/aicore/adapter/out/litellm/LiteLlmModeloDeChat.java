@@ -38,7 +38,7 @@ public final class LiteLlmModeloDeChat implements ModeloDeChat {
 
     private static ChatModel cliente(LiteLlmPropriedades props, String chave) {
         var opcoes = OpenAiChatOptions.builder()
-                .baseUrl(props.baseUrl().replaceAll("/+$", "") + "/v1")
+                .baseUrl(props.urlDaApi())
                 .apiKey(chave)
                 .model(props.modelo())
                 .streamUsage(true)

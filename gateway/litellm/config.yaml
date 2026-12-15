@@ -12,6 +12,9 @@ model_list:
     litellm_params:
       model: os.environ/LITELLM_EMBEDDING_MODEL
       api_base: os.environ/OLLAMA_API_BASE
+      # O SDK da OpenAI no ai-core sempre manda encoding_format, que o Ollama não aceita; o LiteLLM o
+      # descarta e o Ollama devolve floats.
+      drop_params: true
     model_info:
       mode: embedding
 

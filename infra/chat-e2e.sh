@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
-# Ponta a ponta do chat pelo BFF: faz o login OIDC como um browser faria (formulário do Keycloak),
-# pergunta em POST /api/chat e imprime o stream SSE conforme chega.
+# Ponta a ponta pelo BFF: faz o login OIDC como um browser faria (formulário do Keycloak) e então
+# pergunta em POST /api/chat, imprimindo o stream SSE conforme chega, ou envia um documento em
+# POST /api/documents, imprimindo a resposta.
 # Uso, da raiz do repo, com o compose, o ai-core e o BFF de pé:
 #   infra/chat-e2e.sh [analista|gestor] ["pergunta"]
+#   infra/chat-e2e.sh analista|gestor --upload <arquivo> <publico|analistas|gestores> ["título"]
+# O upload sai com 1 se o BFF responder com erro (ex.: 403 para grupo fora do alcance).
 # A senha vem do .env (KC_ANALISTA_PASSWORD ou KC_GESTOR_PASSWORD). Requer curl.
 # BFF_COOKIES=<arquivo> guarda o cookie da sessão do BFF nesse arquivo, para reusar depois com
 # curl -b <arquivo> (ex.: /api/me, /api/auth/logout).
@@ -16,7 +19,15 @@ set -a
 set +a
 
 usuario=${1:-analista}
-pergunta=${2:-"Em uma frase, o que é um gateway de LLM?"}
+if [[ ${2:-} == --upload ]]; then
+  arquivo=${3:?informe o arquivo do upload}
+  grupo=${4:?informe o grupo: publico, analistas ou gestores}
+  titulo=${5:-}
+  [[ -r $arquivo ]] || { echo "arquivo ilegível: $arquivo" >&2; exit 2; }
+else
+  arquivo=
+  pergunta=${2:-"Em uma frase, o que é um gateway de LLM?"}
+fi
 case $usuario in
   analista) senha=$KC_ANALISTA_PASSWORD ;;
   gestor) senha=$KC_GESTOR_PASSWORD ;;
@@ -47,7 +58,24 @@ destino=$(curl -sS -c "$bff_jar" -b "$bff_jar" -o /dev/null -w '%{redirect_url}'
 [[ $destino == "$BFF/" ]] || { echo "callback do BFF falhou (redirect: ${destino:-nenhum})" >&2; exit 1; }
 echo "login como $usuario: ok" >&2
 
-# 5. Pergunta; -N imprime os eventos conforme chegam.
+# 5a. Upload: o grupo e o título vão como texto (--form-string), o arquivo como anexo.
+if [[ -n $arquivo ]]; then
+  campos=(-F "file=@$arquivo" --form-string "accessGroup=$grupo")
+  [[ -n $titulo ]] && campos+=(--form-string "title=$titulo")
+  status=$(curl -sS -b "$bff_jar" -o "$tmp/resposta" -w '%{http_code}' "${campos[@]}" "$BFF/api/documents")
+  cat "$tmp/resposta"; echo
+  echo "upload: HTTP $status" >&2
+  [[ $status == 2* ]] || exit 1
+  exit 0
+fi
+
+# 5b. Pergunta; -N imprime os eventos conforme chegam. A pergunta vira string JSON (aspas e \ escapadas).
+json_string() {
+  local s=${1//\\/\\\\}
+  s=${s//\"/\\\"}
+  s=${s//$'\n'/\\n}
+  printf '"%s"' "$s"
+}
 curl -sS -N -b "$bff_jar" -H 'Content-Type: application/json' \
-  --data "$(printf '{"question":"%s"}' "$pergunta")" "$BFF/api/chat"
+  --data "{\"question\":$(json_string "$pergunta")}" "$BFF/api/chat"
 echo

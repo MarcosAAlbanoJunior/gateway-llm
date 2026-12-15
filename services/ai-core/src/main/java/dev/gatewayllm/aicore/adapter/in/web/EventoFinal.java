@@ -6,7 +6,7 @@ import java.util.List;
 
 /**
  * JSON do evento final do {@code POST /chat} (§5.3). Os nomes são o contrato com o web: o teste de
- * contrato fixa este formato em {@code contrato/evento-final.json}, e o tipo TypeScript em
+ * contrato fixa este formato nos arquivos {@code contrato/evento-final-*.json}, e o tipo TypeScript em
  * {@code apps/web/src/contrato.ts} o espelha (ADR-0013).
  */
 record EventoFinal(

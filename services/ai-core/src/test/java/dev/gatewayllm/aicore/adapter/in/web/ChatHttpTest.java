@@ -104,7 +104,7 @@ class ChatHttpTest {
 
     @Test
     void deveResponderEmSseComOsDeltasEmOrdemEOEventoFinalNoFim() throws Exception {
-        var resposta = postarChat(TOKENS.comPapeis("default-roles-gateway-llm", "analista"));
+        var resposta = postarChat(TOKENS.comPapeis("default-roles-gateway-llm", "analista"), PERGUNTA_COM_FONTE);
 
         assertThat(resposta.statusCode()).isEqualTo(200);
         assertThat(resposta.headers().firstValue("Content-Type")).hasValueSatisfying(ct -> assertThat(ct).startsWith("text/event-stream"));
@@ -121,8 +121,19 @@ class ChatHttpTest {
      * {@code traceId} muda a cada requisição: confere o formato e compara o resto.
      */
     @Test
-    void deveTerminarComOEventoFinalDoContrato() throws Exception {
-        conferirContrato("oi?", "/contrato/evento-final.json");
+    void deveResponderNaoEncontreiSemChamarOModeloQuandoNaoHaTrecho() throws Exception {
+        int chamadasAntes = PERFIS_CHAMADOS.size();
+
+        var eventos = EventosSse.ler(postarChat(TOKENS.comPapeis("analista"), "oi?").body());
+
+        assertThat(eventos).extracting(EventosSse.Evento::nome).containsExactly("delta", "final");
+        assertThat(eventos.getFirst().dados()).contains("Não encontrei informação sobre isso nos documentos.");
+        assertThat(PERFIS_CHAMADOS).hasSize(chamadasAntes);
+    }
+
+    @Test
+    void deveTerminarComOEventoFinalSemModeloDoContratoQuandoNaoHaTrecho() throws Exception {
+        conferirContrato("oi?", "/contrato/evento-final-sem-modelo.json");
     }
 
     @Test

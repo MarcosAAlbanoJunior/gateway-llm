@@ -206,4 +206,44 @@ describe('tela de chat', () => {
     await waitFor(() => expect(navegar).toHaveBeenCalledWith('http://kc/logout'));
     expect(falso).toHaveBeenCalledWith('/api/auth/logout', expect.objectContaining({ method: 'POST' }));
   });
+
+  it('abre a tela de upload com os grupos do /api/me e volta ao chat sem perder a conversa', async () => {
+    const sse = respostaControlada();
+    fetchFalso(sse.resposta);
+    const navegar = await renderizar();
+    perguntar('oi');
+    sse.liberar('event:delta\ndata:{"text":"Olá"}\n\n');
+    sse.liberar(FINAL);
+    sse.fechar();
+    await screen.findByText('Olá');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar documento' }));
+
+    const opcoes = within(screen.getByLabelText('Grupo de acesso')).getAllByRole('option');
+    expect(opcoes.map((o) => (o as HTMLOptionElement).value)).toEqual(['publico', 'analistas']);
+    expect(screen.queryByLabelText('Pergunta')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar ao chat' }));
+
+    expect(screen.getByText('Olá')).toBeDefined();
+    expect(screen.queryByLabelText('Grupo de acesso')).toBeNull();
+    expect(navegar).not.toHaveBeenCalled();
+  });
+
+  it('sem /api/me (ai-core fora do ar), mostra o erro e ainda deixa sair', async () => {
+    const falso = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/me') return json({ error: 'ai_core_indisponivel' }, 502);
+      if (url === '/api/auth/logout' && init?.method === 'POST') return json({ redirectTo: 'http://kc/logout' });
+      throw new Error(`fetch inesperado: ${url}`);
+    });
+    vi.stubGlobal('fetch', falso);
+    const navegar = vi.fn();
+    render(<App navegar={navegar} />);
+
+    expect((await screen.findByRole('alert')).textContent).toMatch(/não deu para carregar o seu perfil/i);
+    expect(screen.queryByRole('button', { name: 'Enviar documento' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Sair' }));
+
+    await waitFor(() => expect(navegar).toHaveBeenCalledWith('http://kc/logout'));
+  });
 });

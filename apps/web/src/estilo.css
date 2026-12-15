@@ -360,3 +360,96 @@ input:focus-visible {
     transition: none !important;
   }
 }
+
+/* Tela de upload. */
+.upload {
+  width: min(36rem, 100% - 2rem);
+  margin: 2rem auto;
+  padding: 1.5rem;
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  box-shadow: var(--sombra);
+}
+
+.upload h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1.2rem;
+}
+
+.upload-ajuda {
+  margin: 0 0 1.25rem;
+  font-size: 0.9rem;
+  color: var(--texto-suave);
+}
+
+.upload-form {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.upload-form label {
+  margin-top: 0.6rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.upload-form input,
+.upload-form select {
+  padding: 0.55rem 0.7rem;
+  font: inherit;
+  color: inherit;
+  background: var(--fundo);
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+}
+
+.upload-form button {
+  justify-self: start;
+  margin-top: 1rem;
+  padding-block: 0.55rem;
+}
+
+.upload-resultado {
+  margin: 1.25rem 0 0;
+  padding: 0.7rem 0.9rem;
+  font-size: 0.9rem;
+  background: var(--fundo);
+  border: 1px solid var(--borda);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+
+.upload .erro {
+  max-width: none;
+  margin-top: 1.25rem;
+}
+
+.erro-do-perfil {
+  width: min(48rem, 100% - 2rem);
+  max-width: none;
+  margin: 1rem auto 0;
+}
+
+/* Tela estreita: com dois botões, o cabeçalho não cabe numa linha. */
+@media (max-width: 40rem) {
+  .topo {
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    padding-inline: 1rem;
+  }
+
+  .usuario {
+    flex: 1 0 100%;
+  }
+
+  .usuario-nome {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .usuario .botao-secundario {
+    white-space: nowrap;
+  }
+}

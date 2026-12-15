@@ -5,7 +5,12 @@
 # Uso, da raiz do repo, com o compose, o ai-core e o BFF de pé:
 #   infra/chat-e2e.sh [analista|gestor] ["pergunta"]
 #   infra/chat-e2e.sh analista|gestor --upload <arquivo> <publico|analistas|gestores> ["título"]
-# O upload sai com 1 se o BFF responder com erro (ex.: 403 para grupo fora do alcance).
+# O upload sai com 1 se o BFF responder com erro (ex.: 403 para grupo fora do alcance, 413 acima de
+# UPLOAD_MAX_BYTES, 415 para tipo fora de texto, PDF e DOCX).
+# Fluxo do RAG à mão (o infra/smoke.sh refaz o mesmo sozinho):
+#   infra/chat-e2e.sh gestor --upload doc.pdf gestores "Bônus 2027"
+#   infra/chat-e2e.sh gestor "Qual a meta de bônus de 2027?"    # o final traz o doc em sources
+#   infra/chat-e2e.sh analista "Qual a meta de bônus de 2027?"  # sem o doc; sem fontes, answeredWithoutModel
 # A senha vem do .env (KC_ANALISTA_PASSWORD ou KC_GESTOR_PASSWORD). Requer curl.
 # BFF_COOKIES=<arquivo> guarda o cookie da sessão do BFF nesse arquivo, para reusar depois com
 # curl -b <arquivo> (ex.: /api/me, /api/auth/logout).

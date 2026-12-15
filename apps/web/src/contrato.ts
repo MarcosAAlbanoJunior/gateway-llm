@@ -1,6 +1,7 @@
 /**
- * Evento final do POST /chat (docs/SPEC.md §5.3). O ai-core fixa este JSON num teste de contrato
- * (services/ai-core/src/test/resources/contrato/evento-final.json); este tipo o espelha (ADR-0013).
+ * Evento final do POST /chat (docs/SPEC.md §5.3). O ai-core fixa este JSON em testes de contrato
+ * (services/ai-core/src/test/resources/contrato/evento-final-*.json); este tipo o espelha (ADR-0013).
+ * Com answeredWithoutModel, nenhum modelo respondeu: model vem vazio e usage zerado.
  */
 export interface EventoFinal {
   traceId: string;
@@ -12,7 +13,7 @@ export interface EventoFinal {
   servedFromCache: boolean;
 }
 
-/** Trecho de documento usado na resposta. Vazio até a Fase 2. */
+/** Trecho de documento usado na resposta. */
 export interface Fonte {
   documentId: string;
   title: string;

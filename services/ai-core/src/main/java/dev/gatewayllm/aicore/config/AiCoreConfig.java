@@ -40,7 +40,7 @@ class AiCoreConfig {
 
     @Bean
     Conversar conversar(ModeloDeChat modelo, BuscaDeTrechos busca, RagPropriedades rag) {
-        return new Conversar(modelo, busca, new ParametrosDoRag(rag.topK(), rag.versaoDoPrompt(), rag.instrucoes()));
+        return new Conversar(modelo, busca, new ParametrosDoRag(rag.topK(), rag.scoreMinimo(), rag.versaoDoPrompt(), rag.instrucoes()));
     }
 
     @Bean

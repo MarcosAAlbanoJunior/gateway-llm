@@ -57,7 +57,9 @@ class ConversarTest {
         }
     }
 
-    static final ParametrosDoRag PARAMETROS = new ParametrosDoRag(4, "rag-v1", "Responda só com base no contexto.");
+    static final double SCORE_MINIMO = 0.6;
+    static final ParametrosDoRag PARAMETROS =
+            new ParametrosDoRag(4, SCORE_MINIMO, "rag-v1", "Responda só com base no contexto.");
     static final Fonte BONUS = new Fonte("doc-1", "Bônus 2027", 0, 0.91, "Meta de bônus da diretoria em 2027: 12%.");
     static final Fonte PIX = new Fonte("doc-2", "PIX", 3, 0.74, "Limite noturno do PIX: R$ 1.000.");
 
@@ -127,14 +129,49 @@ class ConversarTest {
     }
 
     @Test
-    void deveManterOChatSimplesSemFontesQuandoABuscaNaoAchaNada() {
-        var modelo = new ModeloFake("a");
+    void deveResponderNaoEncontreiSemChamarOModeloQuandoABuscaNaoAchaNada() {
+        var modelo = new ModeloFake("não deveria aparecer");
+        var recebidos = new ArrayList<String>();
 
-        var resultado = conversar(modelo, new BuscaFake()).executar(new Solicitante("s", Perfil.ANALISTA), "oi", t -> {});
+        var resultado = conversar(modelo, new BuscaFake()).executar(new Solicitante("s", Perfil.ANALISTA), "oi", recebidos::add);
 
-        assertThat(modelo.instrucoesRecebidas).isEqualTo(Conversar.INSTRUCOES);
-        assertThat(modelo.perguntaRecebida).isEqualTo("oi");
-        assertThat(resultado.versaoDoPrompt()).isEqualTo("chat-v1");
+        assertThat(modelo.perguntaRecebida).as("o modelo não pode ser chamado").isNull();
+        assertThat(recebidos).containsExactly(Conversar.NAO_ENCONTREI);
+        assertThat(resultado).isEqualTo(new ResultadoDaConversa("", "rag-v1", new Uso(0, 0), List.of(), true, false));
+    }
+
+    @Test
+    void deveResponderNaoEncontreiSemChamarOModeloQuandoOMelhorScoreFicaAbaixoDoMinimo() {
+        var modelo = new ModeloFake();
+        var fraca = new Fonte("doc-3", "Refeitório", 0, 0.59, "Horário do refeitório.");
+
+        var resultado = conversar(modelo, new BuscaFake(fraca)).executar(new Solicitante("s", Perfil.GESTOR), "meta?", t -> {});
+
+        assertThat(modelo.perguntaRecebida).isNull();
+        assertThat(resultado.respondidaSemModelo()).isTrue();
         assertThat(resultado.fontes()).isEmpty();
+    }
+
+    @Test
+    void deveChamarOModeloQuandoOMelhorScoreEstaExatamenteNoMinimo() {
+        var modelo = new ModeloFake("ok");
+        var noLimite = new Fonte("doc-1", "Bônus", 0, SCORE_MINIMO, "Meta de bônus.");
+
+        var resultado = conversar(modelo, new BuscaFake(noLimite)).executar(new Solicitante("s", Perfil.GESTOR), "meta?", t -> {});
+
+        assertThat(modelo.perguntaRecebida).isNotNull();
+        assertThat(resultado.respondidaSemModelo()).isFalse();
+        assertThat(resultado.fontes()).containsExactly(noLimite);
+    }
+
+    @Test
+    void deveDeixarForaDoContextoEDasFontesOsTrechosAbaixoDoMinimo() {
+        var modelo = new ModeloFake("ok");
+        var fraca = new Fonte("doc-3", "Refeitório", 0, 0.2, "Horário do refeitório.");
+
+        var resultado = conversar(modelo, new BuscaFake(BONUS, fraca)).executar(new Solicitante("s", Perfil.GESTOR), "meta?", t -> {});
+
+        assertThat(resultado.fontes()).containsExactly(BONUS);
+        assertThat(modelo.perguntaRecebida).doesNotContain("Refeitório");
     }
 }

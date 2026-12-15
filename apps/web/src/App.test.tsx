@@ -8,7 +8,7 @@ afterEach(() => {
 });
 
 const FINAL = `event:final\ndata:${JSON.stringify({
-  traceId: 'a'.repeat(32), model: 'chat', promptVersion: 'chat-v1', usage: { inputTokens: 1, outputTokens: 2 },
+  traceId: 'a'.repeat(32), model: 'chat', promptVersion: 'rag-v1', usage: { inputTokens: 1, outputTokens: 2 },
   sources: [], answeredWithoutModel: false, servedFromCache: false,
 })}\n\n`;
 

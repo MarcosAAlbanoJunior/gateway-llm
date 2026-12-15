@@ -3,22 +3,22 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { decodificarEventoFinal } from './contrato.ts';
 
-// O mesmo JSON que o teste de contrato do ai-core fixa (ChatHttpTest). Se um lado mudar o
+// Os mesmos JSONs que o teste de contrato do ai-core fixa (ChatHttpTest). Se um lado mudar o
 // formato, um dos dois testes quebra.
 const lerContrato = (nome: string) =>
   readFileSync(new URL(`../../../services/ai-core/src/test/resources/contrato/${nome}`, import.meta.url), 'utf8');
-const contrato = lerContrato('evento-final.json');
+const contrato = lerContrato('evento-final-sem-modelo.json');
 const contratoComFontes = lerContrato('evento-final-com-fontes.json');
 
 describe('evento final do POST /chat (§5.3)', () => {
-  it('decodifica o evento fixado no teste de contrato do ai-core', () => {
+  it('decodifica o evento sem modelo fixado no teste de contrato do ai-core', () => {
     expect(decodificarEventoFinal(contrato)).toEqual({
       traceId: '4bf92f3577b34da6a3ce929d0e0e4736',
-      model: 'chat',
-      promptVersion: 'chat-v1',
-      usage: { inputTokens: 12, outputTokens: 3 },
+      model: '',
+      promptVersion: 'rag-v1',
+      usage: { inputTokens: 0, outputTokens: 0 },
       sources: [],
-      answeredWithoutModel: false,
+      answeredWithoutModel: true,
       servedFromCache: false,
     });
   });

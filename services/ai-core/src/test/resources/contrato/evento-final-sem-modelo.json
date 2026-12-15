@@ -1,0 +1,9 @@
+{
+  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
+  "model": "",
+  "promptVersion": "rag-v1",
+  "usage": { "inputTokens": 0, "outputTokens": 0 },
+  "sources": [],
+  "answeredWithoutModel": true,
+  "servedFromCache": false
+}

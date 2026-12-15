@@ -13,7 +13,6 @@ export interface Tokens {
 
 export interface Usuario {
   nome: string;
-  perfil: string | null;
 }
 
 export interface Sessao {

@@ -27,7 +27,7 @@ export function oidcDuble(opcoes: OpcoesDoDuble = {}) {
         refreshToken: 'refresh-1',
         idToken: 'id-token-1',
         expiraEm: agora() + (opcoes.duracao ?? 300),
-        usuario: { nome: 'analista', perfil: 'analista' },
+        usuario: { nome: 'analista' },
       };
     },
     async renovar(refreshToken) {
@@ -38,7 +38,7 @@ export function oidcDuble(opcoes: OpcoesDoDuble = {}) {
         refreshToken: 'refresh-2',
         idToken: 'id-token-2',
         expiraEm: agora() + 300,
-        usuario: { nome: 'analista', perfil: 'analista' },
+        usuario: { nome: 'analista' },
       };
     },
     urlDeLogout(idToken) {
@@ -48,13 +48,25 @@ export function oidcDuble(opcoes: OpcoesDoDuble = {}) {
   return { oidc, chamadas, renovacoes };
 }
 
-/** ai-core de mentira: responde SSE, com uma pausa entre os eventos, e guarda as requisições. */
+/** Resposta padrão do GET /me do ai-core de mentira. */
+export const ME_DO_ANALISTA = { status: 200, corpo: { profile: 'analista', groups: ['publico', 'analistas'] } as unknown };
+
+/**
+ * ai-core de mentira: em GET /me responde `me` (que o teste pode trocar); no resto responde SSE, com
+ * uma pausa entre os eventos. Guarda as requisições.
+ */
 export async function aiCoreDuble(pausaMs = 300) {
-  const requisicoes: { authorization?: string; corpo: string }[] = [];
+  const requisicoes: { url?: string; authorization?: string; corpo: string }[] = [];
+  const estado = { me: ME_DO_ANALISTA };
   const servidor: Server = createServer(async (req: IncomingMessage, res) => {
     let corpo = '';
     for await (const pedaco of req) corpo += pedaco;
-    requisicoes.push({ authorization: req.headers.authorization, corpo });
+    requisicoes.push({ url: req.url, authorization: req.headers.authorization, corpo });
+    if (req.method === 'GET' && req.url === '/me') {
+      res.writeHead(estado.me.status, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(estado.me.corpo));
+      return;
+    }
     res.writeHead(200, { 'content-type': 'text/event-stream' });
     res.write('event:delta\ndata:{"text":"Olá"}\n\n');
     await new Promise((r) => setTimeout(r, pausaMs));
@@ -63,7 +75,7 @@ export async function aiCoreDuble(pausaMs = 300) {
   });
   await new Promise<void>((r) => servidor.listen(0, '127.0.0.1', r));
   const { port } = servidor.address() as AddressInfo;
-  return { url: `http://127.0.0.1:${port}`, requisicoes, fechar: () => servidor.close() };
+  return { url: `http://127.0.0.1:${port}`, requisicoes, estado, fechar: () => servidor.close() };
 }
 
 /** Linha set-cookie do cookie de sessão. */

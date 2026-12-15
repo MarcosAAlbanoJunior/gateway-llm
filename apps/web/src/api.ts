@@ -5,10 +5,14 @@ export class SemSessao extends Error {
   }
 }
 
-/** Quem está logado, para exibição (GET /api/me). */
+/**
+ * Quem está logado (GET /api/me): o nome, para exibição, e o perfil e os grupos que o ai-core
+ * calcula. O web não conhece a regra que liga perfil a grupos (ADR-0010).
+ */
 export interface Usuario {
   nome: string;
-  perfil: string | null;
+  perfil: string;
+  grupos: string[];
 }
 
 /** Confere a resposta de uma rota /api: 401 vira SemSessao, outro erro vira Error. */

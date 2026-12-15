@@ -32,7 +32,7 @@ const json = (corpo: unknown, status = 200) =>
 function fetchFalso(...respostasDoChat: Response[]) {
   const fila = [...respostasDoChat];
   const falso = vi.fn(async (url: string, init?: RequestInit) => {
-    if (url === '/api/me') return json({ nome: 'analista', perfil: 'analista' });
+    if (url === '/api/me') return json({ nome: 'analista', perfil: 'analista', grupos: ['publico', 'analistas'] });
     if (url === '/api/auth/logout' && init?.method === 'POST') return json({ redirectTo: 'http://kc/logout' });
     if (url === '/api/chat') return fila.shift() ?? json({ error: 'sem resposta' }, 500);
     throw new Error(`fetch inesperado: ${url}`);

@@ -1,10 +1,13 @@
-import { after, test } from 'node:test';
+import { after, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { construirApp } from '../src/app.ts';
-import { aiCoreDuble, cookieDeSessao, linhaDoCookie, oidcDuble } from './duble.ts';
+import { aiCoreDuble, cookieDeSessao, linhaDoCookie, ME_DO_ANALISTA, oidcDuble } from './duble.ts';
 
 const aiCore = await aiCoreDuble(0);
 after(() => aiCore.fechar());
+beforeEach(() => {
+  aiCore.estado.me = ME_DO_ANALISTA;
+});
 
 const URL_PUBLICA = 'http://localhost:3000';
 
@@ -53,14 +56,58 @@ test('o cookie de sessão é httpOnly, Secure, SameSite=Lax e não carrega token
   assert.doesNotMatch(linha, /token|refresh|eyJ/);
 });
 
-test('/api/me devolve nome e perfil, sem token', async () => {
+test('/api/me devolve o nome do token e o perfil e os grupos do ai-core, sem token', async () => {
   const { app, cookie } = await appLogado();
+  aiCore.estado.me = { status: 200, corpo: { profile: 'gestor', groups: ['publico', 'analistas', 'gestores'] } };
 
   const resposta = await app.inject({ method: 'GET', url: '/api/me', headers: { cookie } });
 
   assert.equal(resposta.statusCode, 200);
-  assert.deepEqual(resposta.json(), { nome: 'analista', perfil: 'analista' });
+  assert.deepEqual(resposta.json(), { nome: 'analista', perfil: 'gestor', grupos: ['publico', 'analistas', 'gestores'] });
   assert.doesNotMatch(resposta.body, /token/);
+  const pedido = aiCore.requisicoes.at(-1)!;
+  assert.equal(pedido.url, '/me');
+  assert.equal(pedido.authorization, 'Bearer token-do-analista');
+});
+
+test('/api/me repassa o 403 do ai-core sem inventar grupos', async () => {
+  const { app, cookie } = await appLogado();
+  aiCore.estado.me = { status: 403, corpo: { error: 'perfil_invalido' } };
+
+  const resposta = await app.inject({ method: 'GET', url: '/api/me', headers: { cookie } });
+
+  assert.equal(resposta.statusCode, 403);
+  assert.equal(resposta.json().grupos, undefined);
+});
+
+test('/api/me troca o 401 do ai-core por 502, para o web não voltar ao login em loop', async () => {
+  // A sessão do BFF é válida; se o ai-core recusa o token, o login de novo daria o mesmo token.
+  const { app, cookie } = await appLogado();
+  aiCore.estado.me = { status: 401, corpo: {} };
+
+  const resposta = await app.inject({ method: 'GET', url: '/api/me', headers: { cookie } });
+
+  assert.equal(resposta.statusCode, 502);
+  assert.deepEqual(resposta.json(), { error: 'ai_core_recusou_o_token' });
+});
+
+test('/api/me responde 502 quando o ai-core não responde', async () => {
+  const app = await construirApp({ oidc: oidcDuble().oidc, urlPublica: URL_PUBLICA, aiCoreUrl: 'http://127.0.0.1:9' });
+  const inicio = await app.inject({ method: 'GET', url: '/api/auth/login' });
+  const callback = await app.inject({
+    method: 'GET',
+    url: '/api/auth/callback?code=c1&state=e1',
+    headers: { cookie: cookieDeSessao(inicio.headers['set-cookie']) },
+  });
+
+  const resposta = await app.inject({
+    method: 'GET',
+    url: '/api/me',
+    headers: { cookie: cookieDeSessao(callback.headers['set-cookie']) },
+  });
+
+  assert.equal(resposta.statusCode, 502);
+  assert.deepEqual(resposta.json(), { error: 'ai_core_indisponivel' });
 });
 
 test('renova o access token perto de expirar antes de chamar o ai-core', async () => {

@@ -174,6 +174,96 @@ else
   falhou "login e chat do analista pelo BFF" "$(tail -1 <<<"$saida")"
 fi
 
+# 9. Tracer da Fase 2: o gestor envia um documento para gestores e o encontra; o analista não o vê
+# nem grava em gestores; o CPF do documento não chega ao banco (ADR-0005, ADR-0011, ADR-0015).
+# O marcador são palavras sorteadas, que o embedding distingue bem dos documentos de execuções
+# anteriores (um sufixo hexadecimal quase não muda o vetor). O CPF é válido e novo a cada execução.
+PALAVRAS=(girassol trombeta cobalto veleiro pimenta granito coruja lanterna marfim tambor cerrado
+  orvalho sardinha bigorna farol canela mosaico jangada quartzo violino abacaxi caravela ferrugem
+  gaivota hortela jabuti lavanda mandacaru nogueira pandeiro quindim restinga tucano urtiga vagalume
+  zabumba)
+sortear_palavras() {
+  local r=() _
+  for _ in 1 2 3 4; do r+=("${PALAVRAS[RANDOM % ${#PALAVRAS[@]}]}"); done
+  echo "${r[*]}"
+}
+cpf_valido() {
+  local d=() i s dv
+  for i in {0..8}; do d+=($((RANDOM % 10))); done
+  for n in 10 11; do
+    s=0
+    for ((i = 0; i < n - 1; i++)); do s=$((s + d[i] * (n - i))); done
+    dv=$((s * 10 % 11 % 10))
+    d+=("$dv")
+  done
+  printf '%d%d%d.%d%d%d.%d%d%d-%d%d' "${d[@]}"
+}
+# Evento final do SSE que o chat-e2e imprimiu; vazio se não houver.
+evento_final() { grep '^data' <<<"$1" | tail -1 | sed 's/^data: *//'; }
+aicore_sql() { "${COMPOSE[@]}" exec -T postgres psql -U aicore -d aicore -Atc "$1" 2>/dev/null | tail -1; }
+
+# Não há exclusão pela API (ADR-0011): apaga o documento direto no banco, também se o smoke for
+# interrompido. Acumulados em gestores, os documentos de teste tomariam o lugar dos reais nas fontes.
+documento=
+tmp_fase2=$(mktemp -d)
+limpar_fase2() {
+  rm -rf "$tmp_fase2"
+  [[ -n $documento ]] || return 0
+  "${COMPOSE[@]}" exec -T postgres psql -U aicore -d aicore -qc \
+    "DELETE FROM vector_store WHERE metadata->>'document_id' = '$documento';" >/dev/null 2>&1 ||
+    echo "aviso: o documento de teste $documento ficou no banco" >&2
+}
+trap limpar_fase2 EXIT
+marcador=$(sortear_palavras)
+cpf=$(cpf_valido)
+pergunta_fase2="Qual a senha do cofre do projeto: $marcador?"
+printf 'Senha do cofre do projeto: %s. CPF do responsável: %s.\n' "$marcador" "$cpf" >"$tmp_fase2/cofre.txt"
+saida=$(infra/chat-e2e.sh gestor --upload "$tmp_fase2/cofre.txt" gestores "smoke: cofre" 2>&1)
+documento=$(grep '^{' <<<"$saida" | jq -r '.documentId // empty' 2>/dev/null)
+if [[ -z $documento ]]; then
+  falhou "upload do gestor para gestores" "$(tail -1 <<<"$saida")"
+else
+  passou "upload do gestor para gestores"
+  final=$(evento_final "$(infra/chat-e2e.sh gestor "$pergunta_fase2" 2>&1)")
+  if jq -e --arg d "$documento" 'any(.sources[]; .documentId == $d)' <<<"$final" >/dev/null 2>&1; then
+    passou "gestor encontra o documento nas fontes"
+  else
+    falhou "gestor encontra o documento nas fontes" "o documento $documento não veio em sources"
+  fi
+  final=$(evento_final "$(infra/chat-e2e.sh analista "$pergunta_fase2" 2>&1)")
+  if [[ -z $final ]]; then
+    falhou "analista não vê o documento de gestores" "sem evento final"
+  elif jq -e --arg d "$documento" 'any(.sources[]; .documentId == $d)' <<<"$final" >/dev/null; then
+    falhou "analista não vê o documento de gestores" "o documento $documento veio em sources"
+  elif jq -e '(.sources | length) == 0 and .answeredWithoutModel != true' <<<"$final" >/dev/null; then
+    falhou "analista não vê o documento de gestores" "sem fontes, mas answeredWithoutModel não é true"
+  else
+    passou "analista não vê o documento de gestores"
+  fi
+  # ADR-0015: o banco guarda o texto mascarado. Procura o CPF com e sem pontuação.
+  digitos=${cpf//[.-]/}
+  em_claro=$(aicore_sql "SELECT count(*) FROM vector_store WHERE content LIKE '%$cpf%' OR content LIKE '%$digitos%';")
+  mascarado=$(aicore_sql "SELECT count(*) FROM vector_store WHERE metadata->>'document_id' = '$documento' AND content LIKE '%[CPF_1]%';")
+  if [[ $em_claro != 0 ]]; then
+    falhou "CPF mascarado no banco" "o CPF aparece em claro em ${em_claro:-?} trecho(s)"
+  elif [[ ${mascarado:-0} -lt 1 ]]; then
+    falhou "CPF mascarado no banco" "nenhum trecho do documento tem [CPF_1]"
+  else
+    passou "CPF mascarado no banco"
+  fi
+fi
+if saida=$(infra/chat-e2e.sh analista --upload "$tmp_fase2/cofre.txt" gestores 2>&1) || ! grep -q 'HTTP 403' <<<"$saida"; then
+  falhou "analista não grava em gestores" "$(tail -1 <<<"$saida")"
+else
+  passou "analista não grava em gestores (403)"
+fi
+head -c $((UPLOAD_MAX_BYTES + 1)) /dev/zero | tr '\0' 'a' >"$tmp_fase2/grande.txt"
+if saida=$(infra/chat-e2e.sh gestor --upload "$tmp_fase2/grande.txt" publico 2>&1) || ! grep -q 'HTTP 413' <<<"$saida"; then
+  falhou "upload acima de UPLOAD_MAX_BYTES" "$(tail -1 <<<"$saida")"
+else
+  passou "upload acima de UPLOAD_MAX_BYTES recusado (413)"
+fi
+
 if ((${#falhas[@]})); then
   printf '\n%d verificação(ões) falharam: %s\n' "${#falhas[@]}" "$(IFS=,; echo "${falhas[*]}")"
   exit 1

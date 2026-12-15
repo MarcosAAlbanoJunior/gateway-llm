@@ -38,7 +38,11 @@ Antes de mudar algo, leia `docs/SPEC.md` (o quê e o roteiro por fases) e o índ
   Keycloak é `keycloak:8080` para discovery, token e JWKS. Não troque um pelo outro.
 - Ponta a ponta: `infra/chat-e2e.sh [analista|gestor] ["pergunta"]` faz o login pelo formulário do
   Keycloak e imprime o SSE de `POST /api/chat`. Upload: `infra/chat-e2e.sh gestor --upload <arquivo>
-  <grupo> ["título"]` envia por `POST /api/documents` e sai com 1 se o BFF recusar.
+  <grupo> ["título"]` envia por `POST /api/documents` (texto, PDF ou DOCX, até `UPLOAD_MAX_BYTES`) e
+  sai com 1 se o BFF recusar. Fluxo do RAG: o gestor envia para `gestores` e pergunta; o analista faz a
+  mesma pergunta e não recebe o documento. O smoke refaz esse fluxo com um marcador por execução, confere
+  o 403, o 413 e que o CPF do documento chega ao banco só como `[CPF_1]`; no fim, apaga do banco o
+  documento que enviou (não há exclusão pela API, ADR-0011).
 - Eventos do `POST /chat`: `delta` com `{"text": ...}` por trecho e `final` (§5.3) no fim. O JSON do
   `final` é contrato: `services/ai-core/src/test/resources/contrato/evento-final-*.json` (com fontes e
   sem modelo), conferidos pelo `ChatHttpTest` e pelo `apps/web/src/contrato.test.ts`. Mudou o formato? Mude o arquivo e os

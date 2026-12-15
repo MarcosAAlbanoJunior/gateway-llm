@@ -1,5 +1,6 @@
 package dev.gatewayllm.aicore.application;
 
+import dev.gatewayllm.aicore.domain.MascaradorDePii;
 import dev.gatewayllm.aicore.domain.Solicitante;
 import java.util.List;
 import java.util.Objects;
@@ -21,7 +22,9 @@ public final class Conversar {
     }
 
     public ResultadoDaConversa executar(Solicitante solicitante, String pergunta, Consumer<String> aoReceberTrecho) {
-        RespostaDoModelo resposta = modelo.responder(solicitante.perfil(), INSTRUCOES, pergunta, aoReceberTrecho);
+        // Só a pergunta mascarada segue adiante (ADR-0015).
+        String mascarada = MascaradorDePii.mascarar(pergunta);
+        RespostaDoModelo resposta = modelo.responder(solicitante.perfil(), INSTRUCOES, mascarada, aoReceberTrecho);
         return new ResultadoDaConversa(resposta.modelo(), VERSAO_DO_PROMPT, resposta.uso(), List.of(), false, false);
     }
 }

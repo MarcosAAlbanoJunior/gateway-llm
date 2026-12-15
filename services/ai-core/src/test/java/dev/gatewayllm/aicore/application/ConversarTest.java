@@ -54,6 +54,16 @@ class ConversarTest {
     }
 
     @Test
+    void deveMandarAoModeloSoAPerguntaMascarada() {
+        var modelo = new ModeloFake();
+
+        new Conversar(modelo).executar(
+                new Solicitante("s", Perfil.ANALISTA), "meu CPF é 123.456.789-09 e o e-mail a@b.com", t -> {});
+
+        assertThat(modelo.perguntaRecebida).isEqualTo("meu CPF é [CPF_1] e o e-mail [EMAIL_1]");
+    }
+
+    @Test
     void deveDevolverOModeloOUsoEAVersaoDoPromptSemFontesNaFase1() {
         var resultado = new Conversar(new ModeloFake("a")).executar(new Solicitante("s", Perfil.ANALISTA), "p", t -> {});
 

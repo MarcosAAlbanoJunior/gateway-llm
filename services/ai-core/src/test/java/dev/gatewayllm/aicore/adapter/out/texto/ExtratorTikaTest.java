@@ -7,8 +7,13 @@ import dev.gatewayllm.aicore.application.DocumentoSemTextoException;
 import dev.gatewayllm.aicore.application.TipoNaoSuportadoException;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
+import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import javax.xml.parsers.SAXParserFactory;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.xml.sax.InputSource;
 
 class ExtratorTikaTest {
 
@@ -28,6 +33,42 @@ class ExtratorTikaTest {
     void deveExtrairOTextoDeUmDocx() {
         assertThat(extrator.extrair(recurso("viagens.docx"), "viagens.docx"))
                 .contains("Política de viagens: diária de hotel de até R$ 650.");
+    }
+
+    @Test
+    void deveMarcarOsTitulosESepararOsParagrafosDeUmDocx() {
+        assertThat(extrator.extrair(recurso("secoes.docx"), "secoes.docx")).startsWith("""
+                # Manual de teste
+
+                ## Prazos
+
+                O prazo é de cinco dias.
+
+                Pedidos urgentes saem no mesmo dia.
+
+                ## Contatos
+                """);
+    }
+
+    /** O PDF não diz o que é título; o divisor o reconhece pela forma. */
+    @Test
+    void deveSepararOsParagrafosDeUmPdf() {
+        assertThat(extrator.extrair(recurso("secoes.pdf"), "secoes.pdf"))
+                .containsPattern("Prazos\\s*\\nO prazo é de cinco dias\\.\\s*\\n\\s*\\nPedidos urgentes");
+    }
+
+    @Test
+    void deveIgnorarOsMarcadoresDeNavegacaoDeUmPdf() {
+        assertThat(extrator.extrair(recurso("secoes.pdf"), "secoes.pdf")).containsOnlyOnce("Prazos").containsOnlyOnce("Contatos");
+    }
+
+    @Test
+    void deveManterListasETabelas() {
+        for (String arquivo : List.of("secoes.docx", "secoes.pdf")) {
+            assertThat(extrator.extrair(recurso(arquivo), arquivo))
+                    .contains("Atendimento: ramal 10", "Suporte: ramal 20")
+                    .containsPattern("Básico\\s+R\\$ 10");
+        }
     }
 
     @Test
@@ -63,5 +104,40 @@ class ExtratorTikaTest {
         assertThatThrownBy(() -> extrator.extrair(new ByteArrayInputStream(png), "foto.png"))
                 .isInstanceOf(TipoNaoSuportadoException.class)
                 .hasMessageContaining("image/png");
+    }
+
+    private String extrairTexto(String texto) {
+        return extrator.extrair(new ByteArrayInputStream(texto.getBytes(StandardCharsets.UTF_8)), "texto.txt");
+    }
+
+    @Test
+    void deveManterAsLinhasDeUmTextoDoWindows() {
+        assertThat(extrairTexto("Férias\r\nTrinta dias\r\npor ano.\r\n\r\nCreche"))
+                .isEqualTo("Férias\nTrinta dias\npor ano.\n\nCreche");
+    }
+
+    @Test
+    @Timeout(10)
+    void deveAguentarMuitosEspacosEMuitasLinhasEmBranco() {
+        assertThat(extrairTexto("Início." + " ".repeat(500_000) + "Meio." + "\n".repeat(500_000) + "Fim."))
+                .startsWith("Início.").endsWith("Meio.\n\nFim.");
+    }
+
+    /** Um DOCX pequeno pode render centenas de milhões de caracteres; o limite protege a memória. */
+    @Test
+    void deveRecusarTextoExtraidoAcimaDoLimite() {
+        assertThatThrownBy(() -> extrairTexto("Regra de férias. ".repeat(TextoComEstrutura.MAIOR_TEXTO / 17 + 1)))
+                .isInstanceOf(DocumentoSemTextoException.class);
+    }
+
+    @Test
+    void deveManterOTituloNumaLinhaEIgnorarOVazio() throws Exception {
+        var texto = new TextoComEstrutura();
+        var leitor = SAXParserFactory.newNSInstance().newSAXParser();
+
+        leitor.parse(new InputSource(new StringReader(
+                "<html><body><h1> </h1><h2>Regras\nde férias</h2><p>Trinta dias.</p></body></html>")), texto);
+
+        assertThat(texto).hasToString("## Regras de férias\n\nTrinta dias.");
     }
 }

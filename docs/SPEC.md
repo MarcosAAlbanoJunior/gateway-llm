@@ -144,7 +144,7 @@ Todos os módulos ──OTLP──> [otel-collector] ──> Tempo (traces) / Pr
    1. Recusa com 403 se o grupo não estiver entre os grupos do perfil (ADR-0011).
    2. Extrai o texto (Tika, via Spring AI).
    3. Mascara PII no texto inteiro, com marcadores numerados por documento (`[CPF_1]`). Só o texto mascarado segue e é persistido (ADR-0015).
-   4. Divide em chunks com sobreposição (valores iniciais: ~500 tokens, sobreposição de ~50).
+   4. Divide em chunks pela estrutura: uma seção por chunk, com o título dela e teto de 200 tokens (ADR-0017).
    5. Gera os embeddings **pelo LiteLLM**, com a chave `ingestao`.
    6. Grava cada chunk no pgvector com os metadados: `document_id`, `title`, `chunk_index`, `access_group`, `uploaded_by` (o `sub` do JWT), `uploaded_at`.
    7. Apaga as entradas do cache semântico dos perfis que enxergam o grupo.
@@ -282,7 +282,7 @@ Tabela `retrieval_audit`:
 - `eval/dataset.jsonl`: perguntas com os documentos que deveriam ser recuperados e, opcionalmente, a resposta esperada.
 
 ```json
-{"question": "Qual o limite de PIX noturno?", "expected_documents": ["doc-pix-limites"], "profile": "analista"}
+{"question": "Qual o limite do PIX à noite?", "expected_documents": ["limites-pix.txt"], "expected_text": "R$ 1.000 por transação", "profile": "analista"}
 {"question": "Qual a meta de bônus da diretoria?", "expected_documents": [], "profile": "analista"}
 ```
 

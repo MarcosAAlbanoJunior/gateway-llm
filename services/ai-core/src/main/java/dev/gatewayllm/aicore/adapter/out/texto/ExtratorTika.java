@@ -12,12 +12,14 @@ import java.util.stream.Collectors;
 import org.apache.tika.Tika;
 import org.apache.tika.mime.MediaType;
 import org.springframework.ai.document.Document;
+import org.springframework.ai.reader.ExtractedTextFormatter;
 import org.springframework.ai.reader.tika.TikaDocumentReader;
 import org.springframework.core.io.ByteArrayResource;
 
 /**
  * Extrai texto com o leitor Tika do Spring AI. O tipo é detectado pelo conteúdo (o nome só desempata),
  * porque o tipo declarado no upload varia com o cliente; só os tipos de {@link #TIPOS_ACEITOS} passam.
+ * O texto sai com a estrutura que o arquivo tiver, no formato de {@link TextoComEstrutura}.
  */
 public final class ExtratorTika implements ExtratorDeTexto {
 
@@ -49,7 +51,7 @@ public final class ExtratorTika implements ExtratorDeTexto {
         };
         List<Document> lidos;
         try {
-            lidos = new TikaDocumentReader(recurso).get();
+            lidos = new TikaDocumentReader(recurso, new TextoComEstrutura(), ExtractedTextFormatter.defaults()).get();
         } catch (RuntimeException e) {
             // Cifrado ou corrompido: o leitor embrulha a TikaException. Para quem enviou, é um arquivo
             // sem texto que dê para extrair (422), não uma falha do servidor.

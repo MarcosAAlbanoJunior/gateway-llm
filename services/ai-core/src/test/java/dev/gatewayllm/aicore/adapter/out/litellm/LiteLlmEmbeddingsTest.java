@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.sun.net.httpserver.HttpServer;
 import dev.gatewayllm.aicore.domain.Perfil;
+import io.micrometer.observation.ObservationRegistry;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
@@ -53,7 +54,7 @@ class LiteLlmEmbeddingsTest {
         String url = "http://127.0.0.1:" + servidor.getAddress().getPort();
         var props = new LiteLlmPropriedades(url, "chat", "embedding", "sk-analista", "sk-gestor", "sk-ingestao",
                 "pergunta: ", "trecho: ");
-        return LiteLlmEmbeddings.criar(props, dimensao);
+        return LiteLlmEmbeddings.criar(props, dimensao, ObservationRegistry.NOOP);
     }
 
     @Test

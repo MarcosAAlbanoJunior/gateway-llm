@@ -1,6 +1,7 @@
 package dev.gatewayllm.aicore.adapter.out.litellm;
 
 import dev.gatewayllm.aicore.domain.Perfil;
+import io.micrometer.observation.ObservationRegistry;
 import java.util.EnumMap;
 import java.util.Map;
 import org.springframework.ai.document.Document;
@@ -26,11 +27,11 @@ public final class LiteLlmEmbeddings {
         this.porPerfil = Map.copyOf(porPerfil);
     }
 
-    public static LiteLlmEmbeddings criar(LiteLlmPropriedades props, int dimensao) {
+    public static LiteLlmEmbeddings criar(LiteLlmPropriedades props, int dimensao, ObservationRegistry observacoes) {
         var porPerfil = new EnumMap<Perfil, EmbeddingModel>(Perfil.class);
-        porPerfil.put(Perfil.ANALISTA, cliente(props, props.chaveAnalista(), props.prefixoDaPergunta(), dimensao));
-        porPerfil.put(Perfil.GESTOR, cliente(props, props.chaveGestor(), props.prefixoDaPergunta(), dimensao));
-        return new LiteLlmEmbeddings(cliente(props, props.chaveIngestao(), props.prefixoDoTrecho(), dimensao), porPerfil);
+        porPerfil.put(Perfil.ANALISTA, cliente(props, props.chaveAnalista(), props.prefixoDaPergunta(), dimensao, observacoes));
+        porPerfil.put(Perfil.GESTOR, cliente(props, props.chaveGestor(), props.prefixoDaPergunta(), dimensao, observacoes));
+        return new LiteLlmEmbeddings(cliente(props, props.chaveIngestao(), props.prefixoDoTrecho(), dimensao, observacoes), porPerfil);
     }
 
     /** Modelo do embedding da pergunta, com a chave do perfil. */
@@ -48,7 +49,7 @@ public final class LiteLlmEmbeddings {
         return ingestao;
     }
 
-    private static EmbeddingModel cliente(LiteLlmPropriedades props, String chave, String prefixo, int dimensao) {
+    private static EmbeddingModel cliente(LiteLlmPropriedades props, String chave, String prefixo, int dimensao, ObservationRegistry observacoes) {
         var opcoes = OpenAiEmbeddingOptions.builder()
                 .baseUrl(props.urlDaApi())
                 .apiKey(chave)
@@ -56,7 +57,7 @@ public final class LiteLlmEmbeddings {
                 // Sem isto o SDK pede base64. O LiteLLM descarta o parâmetro para o Ollama (drop_params).
                 .encodingFormat(OpenAiEmbeddingOptions.EncodingFormat.FLOAT)
                 .build();
-        return new ComPrefixo(OpenAiEmbeddingModel.builder().options(opcoes).build(), prefixo, dimensao);
+        return new ComPrefixo(OpenAiEmbeddingModel.builder().options(opcoes).observationRegistry(observacoes).build(), prefixo, dimensao);
     }
 
     /** Põe o prefixo antes de cada texto e falha com uma mensagem que nomeia a variável quando o vetor não tem a dimensão da coluna. */

@@ -10,6 +10,8 @@ import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import io.micrometer.context.ContextExecutorService;
+import io.micrometer.context.ContextSnapshotFactory;
 import io.micrometer.tracing.Span;
 import io.micrometer.tracing.Tracer;
 import org.springframework.http.MediaType;
@@ -31,7 +33,9 @@ class ChatController {
 
     private final Conversar conversar;
     private final Tracer tracer;
-    private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
+    /** Leva a observação da requisição à virtual thread, para o resto da resposta seguir no mesmo trace. */
+    private final ExecutorService executor = ContextExecutorService.wrap(
+            Executors.newVirtualThreadPerTaskExecutor(), ContextSnapshotFactory.builder().build());
 
     ChatController(Conversar conversar, Tracer tracer) {
         this.conversar = conversar;
@@ -43,7 +47,6 @@ class ChatController {
     @PostMapping(path = "/chat", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     SseEmitter chat(@Valid @RequestBody Pergunta pergunta, @AuthenticationPrincipal Jwt jwt) {
         Solicitante solicitante = SolicitanteDoJwt.converter(jwt);
-        // O span da requisição HTTP é o desta thread; a resposta segue numa virtual thread.
         String traceId = traceIdAtual();
         var emitter = new SseEmitter(TEMPO_MAXIMO_MS);
         executor.execute(() -> {

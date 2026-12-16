@@ -3,8 +3,10 @@ import type { ReadableStream as StreamDoNode } from 'node:stream/web';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import cookie from '@fastify/cookie';
 import fastifyStatic from '@fastify/static';
+import type { Tracer } from '@opentelemetry/api';
 import type { Oidc } from './oidc.ts';
 import { Sessoes, type Sessao, type Tokens } from './sessoes.ts';
+import { cabecalhoDoTrace, ehDaApi, rastrear } from './telemetria.ts';
 
 export const COOKIE_DE_SESSAO = 'sessao';
 
@@ -32,11 +34,14 @@ export interface OpcoesDoApp {
   /** Pasta do build do web, servida na mesma origem (ADR-0013). Sem ela, só /api. */
   webDist?: string;
   sessoes?: Sessoes;
+  /** Sem ele, o BFF não gera traces. */
+  tracer?: Tracer;
 }
 
 export async function construirApp(opcoes: OpcoesDoApp): Promise<FastifyInstance> {
   const app = Fastify({ logger: false });
   const sessoes = opcoes.sessoes ?? new Sessoes();
+  if (opcoes.tracer) rastrear(app, opcoes.tracer);
   await app.register(cookie);
 
   const sessaoDe = (req: FastifyRequest): Sessao | undefined => sessoes.obter(req.cookies[COOKIE_DE_SESSAO]);
@@ -68,8 +73,7 @@ export async function construirApp(opcoes: OpcoesDoApp): Promise<FastifyInstance
 
   // Toda rota de /api, menos login, callback e logout, exige sessão (ADR-0008).
   app.addHook('onRequest', async (req, reply) => {
-    const caminho = req.url.split('?')[0]!;
-    if (!caminho.startsWith('/api/') || ROTAS_PUBLICAS.has(caminho)) return;
+    if (!ehDaApi(req) || ROTAS_PUBLICAS.has(req.routeOptions.url ?? '')) return;
     const tokens = await tokensValidos(sessaoDe(req));
     if (!tokens) {
       encerrar(req, reply);
@@ -114,7 +118,7 @@ export async function construirApp(opcoes: OpcoesDoApp): Promise<FastifyInstance
     let resposta: Response;
     try {
       resposta = await fetch(new URL('/me', opcoes.aiCoreUrl), {
-        headers: { authorization: `Bearer ${req.tokens!.accessToken}`, accept: 'application/json' },
+        headers: { authorization: `Bearer ${req.tokens!.accessToken}`, accept: 'application/json', ...cabecalhoDoTrace(req) },
       });
     } catch {
       return reply.code(502).send({ error: 'ai_core_indisponivel' });
@@ -137,6 +141,7 @@ export async function construirApp(opcoes: OpcoesDoApp): Promise<FastifyInstance
         authorization: `Bearer ${tokens.accessToken}`,
         'content-type': 'application/json',
         accept: 'text/event-stream',
+        ...cabecalhoDoTrace(req),
       },
       body: JSON.stringify({ question: req.body?.question }),
     });
@@ -195,6 +200,7 @@ export async function construirApp(opcoes: OpcoesDoApp): Promise<FastifyInstance
         headers: {
           authorization: `Bearer ${req.tokens!.accessToken}`,
           'content-type': req.headers['content-type']!,
+          ...cabecalhoDoTrace(req),
         },
         body: Readable.toWeb(contador) as ReadableStream<Uint8Array>,
         duplex: 'half',

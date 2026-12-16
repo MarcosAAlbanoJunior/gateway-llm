@@ -242,6 +242,20 @@ class PgVectorTrechosIT {
                 .extracting(Fonte::idDoDocumento).containsExactly("doc-gestores", "doc-analistas");
     }
 
+    /** O driver põe os valores do INSERT na mensagem; ela iria para o log e para o trace (ADR-0019). */
+    @Test
+    void aFalhaAoGravarNaoDeveLevarOTextoDoTrecho() {
+        ingestao.fixar("texto-secreto", 1, 0, 0);
+
+        assertThatThrownBy(() -> adapter().gravar(List.of(trecho("doc-1", GrupoDeAcesso.GESTORES, 0, "texto-secreto"))))
+                .hasMessageContaining("gravar")
+                .satisfies(e -> {
+                    var pilha = new java.io.StringWriter();
+                    e.printStackTrace(new java.io.PrintWriter(pilha));
+                    assertThat(pilha.toString()).doesNotContain("texto-secreto");
+                });
+    }
+
     @Test
     void deveRespeitarOTopK() {
         gravarUmTrechoPorGrupo();

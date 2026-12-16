@@ -208,6 +208,7 @@ services:
       KEYCLOAK_DISCOVERY_URL: http://keycloak:8080/realms/gateway-llm/.well-known/openid-configuration
       BFF_URL_PUBLICA: http://localhost:3000
       AI_CORE_URL: http://ai-core:8090
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
     ports:
       - "127.0.0.1:3000:3000"
     healthcheck:
@@ -219,6 +220,8 @@ services:
       keycloak:
         condition: service_healthy
       ai-core:
+        condition: service_healthy
+      otel-collector:
         condition: service_healthy
 
   otel-collector:

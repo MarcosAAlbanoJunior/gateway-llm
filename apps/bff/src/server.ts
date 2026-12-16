@@ -1,6 +1,8 @@
 import { fileURLToPath } from 'node:url';
 import { construirApp } from './app.ts';
+import { desligar } from './desligar.ts';
 import { criarOidc } from './oidc.ts';
+import { criarTelemetria, exportarPara } from './telemetria.ts';
 
 function exigir(nome: string): string {
   const valor = process.env[nome];
@@ -25,13 +27,20 @@ const oidc = await criarOidc({
   urlDeDescoberta: process.env.KEYCLOAK_DISCOVERY_URL,
 });
 
+const telemetria = criarTelemetria(exportarPara(process.env.OTEL_EXPORTER_OTLP_ENDPOINT ?? 'http://localhost:4318'));
+
 const app = await construirApp({
   oidc,
   urlPublica,
   aiCoreUrl: process.env.AI_CORE_URL ?? 'http://localhost:8090',
   limiteDeUpload,
   webDist: process.env.WEB_DIST ?? fileURLToPath(new URL('../../web/dist', import.meta.url)),
+  tracer: telemetria.tracer,
 });
+
+for (const sinal of ['SIGTERM', 'SIGINT'] as const) {
+  process.once(sinal, () => void desligar(app, telemetria.encerrar).finally(() => process.exit(0)));
+}
 
 await app.listen({ host: process.env.BFF_HOST ?? '127.0.0.1', port: Number(process.env.PORT ?? 3000) });
 console.log(`bff em ${urlPublica}`);

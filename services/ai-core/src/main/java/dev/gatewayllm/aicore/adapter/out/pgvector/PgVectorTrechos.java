@@ -6,6 +6,7 @@ import dev.gatewayllm.aicore.domain.Fonte;
 import dev.gatewayllm.aicore.domain.GrupoDeAcesso;
 import dev.gatewayllm.aicore.domain.Perfil;
 import dev.gatewayllm.aicore.domain.TrechoDeDocumento;
+import java.sql.SQLException;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -17,6 +18,7 @@ import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.ai.vectorstore.filter.FilterExpressionBuilder;
 import org.springframework.ai.vectorstore.pgvector.PgVectorStore;
+import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
@@ -52,6 +54,7 @@ public final class PgVectorTrechos implements RepositorioDeTrechos, BuscaDeTrech
     }
 
     private static VectorStore store(JdbcTemplate jdbc, int dimensao, EmbeddingModel embeddings) {
+        // Sem observationRegistry: o span do Spring AI levaria o texto da pergunta (ADR-0015).
         return PgVectorStore.builder(jdbc, embeddings)
                 .dimensions(dimensao)
                 .distanceType(PgVectorStore.PgDistanceType.COSINE_DISTANCE)
@@ -64,7 +67,14 @@ public final class PgVectorTrechos implements RepositorioDeTrechos, BuscaDeTrech
         if (trechos.isEmpty()) {
             return;
         }
-        ingestao.add(trechos.stream().map(this::documento).toList());
+        try {
+            ingestao.add(trechos.stream().map(this::documento).toList());
+        } catch (DataAccessException e) {
+            // Sem a causa: o driver põe na mensagem os valores do INSERT, e ela iria para o log.
+            String estado = e.getMostSpecificCause() instanceof SQLException sql ? sql.getSQLState() : "desconhecido";
+            throw new IllegalStateException("falha ao gravar os trechos no banco: "
+                    + e.getClass().getSimpleName() + ", SQLSTATE " + estado);
+        }
     }
 
     @Override

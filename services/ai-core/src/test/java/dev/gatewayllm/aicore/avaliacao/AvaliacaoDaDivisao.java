@@ -9,6 +9,7 @@ import dev.gatewayllm.aicore.adapter.out.texto.ExtratorTika;
 import dev.gatewayllm.aicore.application.DivisorDeTexto;
 import dev.gatewayllm.aicore.domain.MascaradorDePii;
 import dev.gatewayllm.aicore.domain.Perfil;
+import io.micrometer.observation.ObservationRegistry;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -62,7 +63,7 @@ class AvaliacaoDaDivisao {
                                 "chat", "embedding", chave, "nao-usada", chave,
                                 obrigatoria("EMBEDDING_QUERY_PREFIX"),
                                 obrigatoria("EMBEDDING_DOCUMENT_PREFIX")),
-                        Integer.parseInt(System.getenv().getOrDefault("EMBEDDING_DIMENSION", "768")));
+                        Integer.parseInt(System.getenv().getOrDefault("EMBEDDING_DIMENSION", "768")), ObservationRegistry.NOOP);
         EmbeddingModel embeddings = modelos.daIngestao();
         Map<String, String> documentos = documentos();
         List<Pergunta> perguntas = perguntas(modelos.doPerfil(Perfil.ANALISTA));

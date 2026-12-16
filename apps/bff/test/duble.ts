@@ -55,21 +55,29 @@ export const ME_DO_ANALISTA = { status: 200, corpo: { profile: 'analista', group
  * ai-core de mentira: em GET /me responde `me` (que o teste pode trocar); no resto responde SSE, com
  * uma pausa entre os eventos. Guarda as requisições.
  */
-export async function aiCoreDuble(pausaMs = 300) {
-  const requisicoes: { url?: string; authorization?: string; corpo: string }[] = [];
+export async function aiCoreDuble(
+  pausaMs = 300,
+  { atrasoDoCabecalhoMs = 0, interromper = false } = {},
+) {
+  const requisicoes: { url?: string; authorization?: string; traceparent?: string; corpo: string }[] = [];
   const estado = { me: ME_DO_ANALISTA };
   const servidor: Server = createServer(async (req: IncomingMessage, res) => {
     let corpo = '';
     for await (const pedaco of req) corpo += pedaco;
-    requisicoes.push({ url: req.url, authorization: req.headers.authorization, corpo });
+    requisicoes.push({ url: req.url, authorization: req.headers.authorization, traceparent: req.headers.traceparent as string | undefined, corpo });
     if (req.method === 'GET' && req.url === '/me') {
       res.writeHead(estado.me.status, { 'content-type': 'application/json' });
       res.end(JSON.stringify(estado.me.corpo));
       return;
     }
+    await new Promise((r) => setTimeout(r, atrasoDoCabecalhoMs));
     res.writeHead(200, { 'content-type': 'text/event-stream' });
     res.write('event:delta\ndata:{"text":"Olá"}\n\n');
     await new Promise((r) => setTimeout(r, pausaMs));
+    if (interromper) {
+      res.destroy();
+      return;
+    }
     res.write('event:final\ndata:{}\n\n');
     res.end();
   });

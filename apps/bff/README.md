@@ -18,5 +18,6 @@ npm start                    # na raiz; porta 3000
 | `KEYCLOAK_DISCOVERY_URL` | (vazia) | Discovery por outro host, como `keycloak:8080` no compose |
 | `BFF_URL_PUBLICA` | `http://localhost:3000` | Origem pública; o callback é `/api/auth/callback` |
 | `AI_CORE_URL` | `http://localhost:8090` | ai-core |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | `http://localhost:4318` | Collector (traces) |
 | `WEB_DIST` | `../web/dist` | Build do web servido em `/` |
 | `BFF_HOST`, `PORT` | `127.0.0.1`, `3000` | Onde escutar |

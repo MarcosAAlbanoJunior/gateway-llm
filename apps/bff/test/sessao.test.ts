@@ -176,3 +176,11 @@ test('duas requisições simultâneas com o token perto de expirar renovam uma v
   assert.equal(b.statusCode, 200);
   assert.deepEqual(duble.renovacoes, ['refresh-1']);
 });
+
+test('caminho de /api com caractere codificado também exige sessão', async () => {
+  const app = await construirApp({ limiteDeUpload: 1_000_000, oidc: oidcDuble().oidc, urlPublica: 'http://localhost:3000', aiCoreUrl: 'http://127.0.0.1:1' });
+
+  for (const url of ['/%61pi/me', '/api/%6de', '/api/nao-existe']) {
+    assert.equal((await app.inject({ method: 'GET', url })).statusCode, 401, url);
+  }
+});

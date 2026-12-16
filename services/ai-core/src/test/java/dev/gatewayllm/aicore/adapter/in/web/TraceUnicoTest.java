@@ -1,0 +1,210 @@
+package dev.gatewayllm.aicore.adapter.in.web;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+import dev.gatewayllm.aicore.adapter.out.litellm.LiteLlmEmbeddings;
+import dev.gatewayllm.aicore.application.BuscaDeTrechos;
+import dev.gatewayllm.aicore.domain.Fonte;
+import io.opentelemetry.sdk.testing.exporter.InMemorySpanExporter;
+import io.opentelemetry.api.trace.StatusCode;
+import io.opentelemetry.sdk.trace.SdkTracerProvider;
+import io.opentelemetry.sdk.trace.data.SpanData;
+import io.opentelemetry.sdk.trace.export.SpanExporter;
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.micrometer.tracing.test.autoconfigure.AutoConfigureTracing;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.TestPropertySource;
+
+/**
+ * Uma pergunta, um trace (§6.1): o ai-core continua o trace de quem o chamou e o leva ao LiteLLM no
+ * embedding e no chat, que roda em outra thread. O LiteLLM é falso; os clientes são os da produção.
+ */
+@ServidorDeTeste
+@AutoConfigureTracing
+// export.enabled=false, o padrão de ServidorDeTeste, desliga também a propagação. Aqui só o envio sai.
+@TestPropertySource(properties = {"management.tracing.export.enabled=true", "management.tracing.export.otlp.enabled=false"})
+class TraceUnicoTest {
+
+    static final TokensDeTeste TOKENS = new TokensDeTeste();
+    static final String TRACE = "4bf92f3577b34da6a3ce929d0e0e4736";
+    static final String PERGUNTA = "segredo-da-pergunta";
+    static final String TRECHO = "segredo-do-documento";
+    static final String RESPOSTA = "segredo-da-resposta";
+
+    static final InMemorySpanExporter SPANS = InMemorySpanExporter.create();
+    /** {@code traceparent} recebido em cada rota do LiteLLM. */
+    static final Map<String, String> TRACEPARENTS = new ConcurrentHashMap<>();
+    static volatile boolean chatFalha;
+    static final HttpServer LITELLM = subirLiteLlmFalso();
+
+    static HttpServer subirLiteLlmFalso() {
+        try {
+            var servidor = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+            servidor.createContext("/v1/embeddings", troca -> {
+                String vetor = Collections.nCopies(768, "0.5").stream().collect(Collectors.joining(",", "[", "]"));
+                responder(troca, "application/json", "{\"object\":\"list\",\"model\":\"embedding\",\"data\":[{\"object\":\"embedding\","
+                        + "\"index\":0,\"embedding\":" + vetor + "}],\"usage\":{\"prompt_tokens\":2,\"total_tokens\":2}}");
+            });
+            servidor.createContext("/v1/chat/completions", troca -> responder(troca, "text/event-stream", chatFalha
+                    ? null
+                    : "data: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"chat\",\"choices\":[{\"index\":0,"
+                            + "\"delta\":{\"role\":\"assistant\",\"content\":\"" + RESPOSTA + "\"},\"finish_reason\":\"stop\"}]}\n\n"
+                            + "data: [DONE]\n\n"));
+            servidor.start();
+            return servidor;
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static void responder(HttpExchange troca, String tipo, String corpo) throws IOException {
+        String traceparent = troca.getRequestHeaders().getFirst("traceparent");
+        TRACEPARENTS.put(troca.getRequestURI().getPath(), traceparent == null ? "" : traceparent);
+        troca.getRequestBody().readAllBytes();
+        // Há provedores que devolvem o pedido dentro da mensagem de erro.
+        byte[] bytes = (corpo == null ? "{\"error\":{\"message\":\"" + PERGUNTA + "\"}}" : corpo).getBytes(StandardCharsets.UTF_8);
+        troca.getResponseHeaders().add("Content-Type", corpo == null ? "application/json" : tipo);
+        troca.sendResponseHeaders(corpo == null ? 400 : 200, bytes.length);
+        try (var saida = troca.getResponseBody()) {
+            saida.write(bytes);
+        }
+    }
+
+    @DynamicPropertySource
+    static void litellm(DynamicPropertyRegistry propriedades) {
+        propriedades.add("gateway.litellm.base-url", () -> "http://127.0.0.1:" + LITELLM.getAddress().getPort());
+    }
+
+    @AfterAll
+    static void derrubar() {
+        LITELLM.stop(0);
+    }
+
+    @TestConfiguration
+    static class Dubles {
+
+        @Bean
+        @Primary
+        JwtDecoder decoderDeTeste() {
+            NimbusJwtDecoder decoder = NimbusJwtDecoder.withPublicKey(TOKENS.chavePublica()).build();
+            decoder.setJwtValidator(ValidadorDeJwt.para(TokensDeTeste.EMISSOR, TokensDeTeste.AUDIENCIA));
+            return decoder;
+        }
+
+        /** No lugar do pgvector; o embedding da pergunta é o de verdade. */
+        @Bean
+        @Primary
+        BuscaDeTrechos buscaDuble(LiteLlmEmbeddings embeddings) {
+            return (perfil, pergunta, grupos, topK) -> {
+                embeddings.doPerfil(perfil).embed(pergunta);
+                return List.of(new Fonte("doc-1", "Título", 0, 0.9, TRECHO));
+            };
+        }
+
+        /** No lugar do exportador OTLP: recebe os spans como eles sairiam do serviço. */
+        @Bean
+        SpanExporter spansEmMemoria() {
+            return SPANS;
+        }
+    }
+
+    @LocalServerPort
+    int porta;
+
+    @Autowired
+    SdkTracerProvider traces;
+
+    @BeforeEach
+    void limpar() {
+        spans();
+        SPANS.reset();
+        TRACEPARENTS.clear();
+        chatFalha = false;
+    }
+
+    /** O envio é em lotes; descarrega o que houver antes de ler. */
+    private List<SpanData> spans() {
+        traces.forceFlush().join(10, TimeUnit.SECONDS);
+        return SPANS.getFinishedSpanItems();
+    }
+
+    private String chamar(HttpRequest.Builder pedido) throws Exception {
+        var resposta = HttpClient.newHttpClient().send(pedido.build(), HttpResponse.BodyHandlers.ofString());
+        return resposta.body();
+    }
+
+    private String perguntar() throws Exception {
+        return chamar(HttpRequest.newBuilder(URI.create("http://localhost:" + porta + "/chat"))
+                .header("Content-Type", "application/json")
+                .header("Authorization", "Bearer " + TOKENS.comPapeis("analista"))
+                .header("traceparent", "00-" + TRACE + "-00f067aa0ba902b7-01")
+                .POST(HttpRequest.BodyPublishers.ofString("{\"question\":\"" + PERGUNTA + "\"}")));
+    }
+
+    @Test
+    void deveContinuarOTraceRecebidoELevaloAoLiteLlmNoEmbeddingENoChat() throws Exception {
+        String corpo = perguntar();
+
+        assertThat(corpo).contains(RESPOSTA).contains("\"traceId\":\"" + TRACE + "\"");
+        assertThat(TRACEPARENTS).containsOnlyKeys("/v1/embeddings", "/v1/chat/completions");
+        assertThat(TRACEPARENTS.values()).allSatisfy(t -> assertThat(t).startsWith("00-" + TRACE + "-").endsWith("-01"));
+    }
+
+    @Test
+    void nenhumSpanDeveLevarTextoDePerguntaRespostaOuDocumento() throws Exception {
+        perguntar();
+
+        assertThat(spans()).isNotEmpty()
+                .allSatisfy(s -> assertThat(s.getTraceId()).isEqualTo(TRACE));
+        assertThat(spans().toString()).doesNotContain(PERGUNTA, TRECHO, RESPOSTA, "eyJ", "sk-teste");
+    }
+
+    /** A mensagem de uma exceção pode repetir o pedido; no span fica só o tipo do erro. */
+    @Test
+    void oErroDoModeloDeveMarcarOSpanSemLevarAMensagem() throws Exception {
+        chatFalha = true;
+        try {
+            perguntar();
+        } catch (IOException streamInterrompido) {
+            // A conexão fecha sem o evento final.
+        }
+
+        assertThat(spans()).filteredOn(s -> s.getStatus().getStatusCode() == StatusCode.ERROR).isNotEmpty();
+        assertThat(spans().stream().flatMap(s -> s.getEvents().stream()).map(Object::toString))
+                .anySatisfy(e -> assertThat(e).contains("exception.type"));
+        assertThat(spans().toString()).doesNotContain(PERGUNTA, "exception.message", "exception.stacktrace");
+    }
+
+    @Test
+    void aChecagemDeSaudeNaoDeveGerarTrace() throws Exception {
+        // Sem banco no teste, o status é DOWN; o que importa é a requisição.
+        assertThat(chamar(HttpRequest.newBuilder(URI.create("http://localhost:" + porta + "/actuator/health")))).contains("status");
+
+        assertThat(spans()).isEmpty();
+    }
+}

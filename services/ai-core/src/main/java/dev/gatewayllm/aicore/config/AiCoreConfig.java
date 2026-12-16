@@ -15,12 +15,23 @@ import dev.gatewayllm.aicore.application.IngerirDocumento;
 import dev.gatewayllm.aicore.application.ModeloDeChat;
 import dev.gatewayllm.aicore.application.ParametrosDoRag;
 import dev.gatewayllm.aicore.application.RepositorioDeTrechos;
+import io.micrometer.observation.ObservationPredicate;
+import io.micrometer.observation.ObservationRegistry;
+import io.micrometer.tracing.TraceContext;
+import io.micrometer.tracing.Tracer;
+import io.micrometer.tracing.propagation.Propagator;
+import io.opentelemetry.sdk.trace.export.SpanExporter;
 import java.time.Clock;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 import jakarta.servlet.DispatcherType;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.micrometer.tracing.opentelemetry.autoconfigure.SpanExporters;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.server.observation.ServerRequestObservationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -36,8 +47,16 @@ import org.springframework.security.web.SecurityFilterChain;
 class AiCoreConfig {
 
     @Bean
-    ModeloDeChat modeloDeChat(LiteLlmPropriedades props) {
-        return LiteLlmModeloDeChat.criar(props);
+    ModeloDeChat modeloDeChat(
+            LiteLlmPropriedades props, ObservationRegistry observacoes, Tracer tracer, Propagator propagador) {
+        return LiteLlmModeloDeChat.criar(props, observacoes, () -> {
+            var cabecalhos = new HashMap<String, String>();
+            TraceContext atual = tracer.currentTraceContext().context();
+            if (atual != null) {
+                propagador.inject(atual, cabecalhos, Map::put);
+            }
+            return cabecalhos;
+        });
     }
 
     @Bean
@@ -46,11 +65,11 @@ class AiCoreConfig {
     }
 
     @Bean
-    LiteLlmEmbeddings embeddings(LiteLlmPropriedades litellm, RagPropriedades rag) {
+    LiteLlmEmbeddings embeddings(LiteLlmPropriedades litellm, RagPropriedades rag, ObservationRegistry observacoes) {
         exigir(rag.modeloDeEmbedding(), "EMBEDDING_MODEL");
         exigir(litellm.prefixoDaPergunta(), "EMBEDDING_QUERY_PREFIX");
         exigir(litellm.prefixoDoTrecho(), "EMBEDDING_DOCUMENT_PREFIX");
-        return LiteLlmEmbeddings.criar(litellm, rag.dimensaoDoEmbedding());
+        return LiteLlmEmbeddings.criar(litellm, rag.dimensaoDoEmbedding(), observacoes);
     }
 
     /** Um adapter só para as duas portas: grava (ingestão) e busca (chat) na mesma tabela. */
@@ -74,6 +93,19 @@ class AiCoreConfig {
     /** Identifica o que gerou o vetor de um trecho: o modelo e, se houver, o prefixo do trecho (ADR-0018). */
     static String etiquetaDoEmbedding(String modelo, String prefixoDoTrecho) {
         return prefixoDoTrecho.isEmpty() ? modelo : modelo + " [" + prefixoDoTrecho + "]";
+    }
+
+    /** Todo span sai do serviço por aqui, sem a mensagem das exceções. */
+    @Bean
+    SpanExporters exportadoresDeSpans(ObjectProvider<SpanExporter> exportadores) {
+        return SpanExporters.of(exportadores.orderedStream().map(ExportadorSemMensagemDeErro::new).toList());
+    }
+
+    /** A checagem de saúde roda a cada poucos segundos; sem isto, encheria o Tempo de traces. */
+    @Bean
+    ObservationPredicate semTraceDaChecagemDeSaude() {
+        return (nome, contexto) -> !(contexto instanceof ServerRequestObservationContext http
+                && http.getCarrier().getRequestURI().startsWith("/actuator"));
     }
 
     @Bean

@@ -47,13 +47,33 @@ class AiCoreConfig {
 
     @Bean
     LiteLlmEmbeddings embeddings(LiteLlmPropriedades litellm, RagPropriedades rag) {
+        exigir(rag.modeloDeEmbedding(), "EMBEDDING_MODEL");
+        exigir(litellm.prefixoDaPergunta(), "EMBEDDING_QUERY_PREFIX");
+        exigir(litellm.prefixoDoTrecho(), "EMBEDDING_DOCUMENT_PREFIX");
         return LiteLlmEmbeddings.criar(litellm, rag.dimensaoDoEmbedding());
     }
 
     /** Um adapter só para as duas portas: grava (ingestão) e busca (chat) na mesma tabela. */
     @Bean
-    PgVectorTrechos trechosNoPgvector(JdbcTemplate jdbc, RagPropriedades rag, LiteLlmEmbeddings embeddings) {
-        return new PgVectorTrechos(jdbc, rag.dimensaoDoEmbedding(), embeddings.daIngestao(), embeddings.porPerfil());
+    PgVectorTrechos trechosNoPgvector(
+            JdbcTemplate jdbc, RagPropriedades rag, LiteLlmPropriedades litellm, LiteLlmEmbeddings embeddings) {
+        String etiqueta = etiquetaDoEmbedding(rag.modeloDeEmbedding(), litellm.prefixoDoTrecho());
+        return new PgVectorTrechos(jdbc, rag.dimensaoDoEmbedding(), etiqueta, embeddings.daIngestao(), embeddings.porPerfil());
+    }
+
+    /**
+     * Para uma propriedade de texto, o Spring não falha quando a variável não existe: entrega o próprio
+     * placeholder. Aqui ele viraria prefixo ou etiqueta, e a busca pioraria sem dar erro (ADR-0018).
+     */
+    static void exigir(String valor, String variavel) {
+        if (valor == null || valor.contains("${")) {
+            throw new IllegalStateException("defina " + variavel + " no ambiente; os prefixos podem ser vazios");
+        }
+    }
+
+    /** Identifica o que gerou o vetor de um trecho: o modelo e, se houver, o prefixo do trecho (ADR-0018). */
+    static String etiquetaDoEmbedding(String modelo, String prefixoDoTrecho) {
+        return prefixoDoTrecho.isEmpty() ? modelo : modelo + " [" + prefixoDoTrecho + "]";
     }
 
     @Bean

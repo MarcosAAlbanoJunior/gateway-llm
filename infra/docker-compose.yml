@@ -159,7 +159,12 @@ services:
       # Banco aicore (ADR-0004); o Flyway cria o schema na subida (ADR-0016).
       AICORE_DB_URL: jdbc:postgresql://postgres:5432/aicore
       AICORE_DB_PASSWORD: ${AICORE_DB_PASSWORD:?defina AICORE_DB_PASSWORD no .env}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:?defina EMBEDDING_MODEL no .env}
       EMBEDDING_DIMENSION: ${EMBEDDING_DIMENSION:?defina EMBEDDING_DIMENSION no .env}
+      # Podem ficar vazios, mas não faltar: sem o prefixo, a busca piora sem dar erro (ADR-0018).
+      EMBEDDING_QUERY_PREFIX: ${EMBEDDING_QUERY_PREFIX?defina EMBEDDING_QUERY_PREFIX no .env}
+      EMBEDDING_DOCUMENT_PREFIX: ${EMBEDDING_DOCUMENT_PREFIX?defina EMBEDDING_DOCUMENT_PREFIX no .env}
+      RAG_MIN_SCORE: ${RAG_MIN_SCORE:?defina RAG_MIN_SCORE no .env (muda com o EMBEDDING_MODEL)}
       UPLOAD_MAX_BYTES: ${UPLOAD_MAX_BYTES:?defina UPLOAD_MAX_BYTES no .env}
       KEYCLOAK_ISSUER: http://localhost:8080/realms/gateway-llm
       KEYCLOAK_JWKS_URI: http://keycloak:8080/realms/gateway-llm/protocol/openid-connect/certs

@@ -10,6 +10,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param modelo nome do modelo de chat no {@code config.yaml} do LiteLLM
  * @param modeloDeEmbedding nome do modelo de embedding no {@code config.yaml} do LiteLLM
  * @param chaveIngestao chave dos embeddings dos trechos na ingestão
+ * @param prefixoDaPergunta o que o modelo de embedding espera antes da pergunta; vazio se nada (ADR-0018)
+ * @param prefixoDoTrecho o mesmo, antes de cada trecho de documento
  */
 @ConfigurationProperties("gateway.litellm")
 public record LiteLlmPropriedades(
@@ -18,7 +20,9 @@ public record LiteLlmPropriedades(
         String modeloDeEmbedding,
         String chaveAnalista,
         String chaveGestor,
-        String chaveIngestao) {
+        String chaveIngestao,
+        String prefixoDaPergunta,
+        String prefixoDoTrecho) {
 
     /** URL da API compatível com OpenAI. */
     String urlDaApi() {

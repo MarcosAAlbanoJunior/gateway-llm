@@ -146,7 +146,7 @@ Todos os módulos ──OTLP──> [otel-collector] ──> Tempo (traces) / Pr
    3. Mascara PII no texto inteiro, com marcadores numerados por documento (`[CPF_1]`). Só o texto mascarado segue e é persistido (ADR-0015).
    4. Divide em chunks pela estrutura: uma seção por chunk, com o título dela e teto de 200 tokens (ADR-0017).
    5. Gera os embeddings **pelo LiteLLM**, com a chave `ingestao`.
-   6. Grava cada chunk no pgvector com os metadados: `document_id`, `title`, `chunk_index`, `access_group`, `uploaded_by` (o `sub` do JWT), `uploaded_at`.
+   6. Grava cada chunk no pgvector com os metadados: `document_id`, `title`, `chunk_index`, `access_group`, `uploaded_by` (o `sub` do JWT), `uploaded_at`, `embedding_model`. A busca só vê os trechos do modelo e do prefixo em uso (ADR-0018).
    7. Apaga as entradas do cache semântico dos perfis que enxergam o grupo.
 4. Responde com o `document_id` e a quantidade de chunks gerados.
 
@@ -279,7 +279,7 @@ Tabela `retrieval_audit`:
 
 ## 8. Avaliação
 
-- `eval/dataset.jsonl`: perguntas com os documentos que deveriam ser recuperados e, opcionalmente, a resposta esperada.
+- `eval/dataset.jsonl`: perguntas com os documentos que deveriam ser recuperados e, opcionalmente, a resposta esperada. `synonym: true` marca a que usa palavras diferentes das do documento.
 
 ```json
 {"question": "Qual o limite do PIX à noite?", "expected_documents": ["limites-pix.txt"], "expected_text": "R$ 1.000 por transação", "profile": "analista"}

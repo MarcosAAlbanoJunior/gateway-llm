@@ -77,8 +77,11 @@ curl -s localhost:4000/v1/chat/completions -H "Authorization: Bearer $LITELLM_MA
   apague o volume `gateway-llm_postgres-data`.
 - O Keycloak roda em modo dev, sem banco: o realm de `infra/keycloak/` é importado a cada subida,
   com os segredos do `.env`.
-- Trocar o `EMBEDDING_MODEL` muda a dimensão do vetor (768 com `nomic-embed-text`), que fixa a
-  coluna do pgvector.
+- Trocar o `EMBEDDING_MODEL` pede os prefixos (`EMBEDDING_QUERY_PREFIX` e `EMBEDDING_DOCUMENT_PREFIX`),
+  a dimensão (`EMBEDDING_DIMENSION`) e o score mínimo (`RAG_MIN_SCORE`) do modelo novo, e reenviar os
+  documentos. Dimensão diferente de 768 também pede uma migração da coluna do pgvector (ADR-0018).
+- O `embeddinggemma`, padrão de embedding, é distribuído sob os
+  [termos de uso do Gemma](https://ai.google.dev/gemma/terms), não sob uma licença aberta padrão.
 
 ## Estrutura
 

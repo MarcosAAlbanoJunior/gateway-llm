@@ -1,7 +1,7 @@
 {"question": "Com quanta antecedência preciso pedir uma viagem nacional?", "expected_documents": ["politica-viagens.docx"], "expected_text": "dez dias de antecedência", "profile": "analista"}
 {"question": "Quando posso voar de classe executiva?", "expected_documents": ["politica-viagens.docx"], "expected_text": "mais de nove horas de duração", "profile": "analista"}
 {"question": "Qual o limite da diária de hotel em capital?", "expected_documents": ["politica-viagens.docx"], "expected_text": "R$ 480 nas capitais", "profile": "analista"}
-{"question": "Quanto posso gastar com comida por dia em viagem?", "expected_documents": ["politica-viagens.docx"], "expected_text": "R$ 130 por dia", "profile": "analista"}
+{"question": "Quanto posso gastar com comida por dia em viagem?", "expected_documents": ["politica-viagens.docx"], "expected_text": "R$ 130 por dia", "profile": "analista", "synonym": true}
 {"question": "Quanto recebo por quilômetro se for com meu carro?", "expected_documents": ["politica-viagens.docx"], "expected_text": "R$ 1,15 por quilômetro", "profile": "analista"}
 {"question": "Em quantos dias entrego o relatório de despesas da viagem?", "expected_documents": ["politica-viagens.docx"], "expected_text": "sete dias corridos", "profile": "analista"}
 {"question": "O seguro-viagem cobre quanto de despesas médicas?", "expected_documents": ["politica-viagens.docx"], "expected_text": "sessenta mil dólares", "profile": "analista"}
@@ -20,7 +20,7 @@
 {"question": "De quanto em quanto tempo é feito o backup dos bancos?", "expected_documents": ["normas-seguranca.pdf"], "expected_text": "a cada seis horas", "profile": "analista"}
 {"question": "Qual o prazo para corrigir uma vulnerabilidade crítica?", "expected_documents": ["normas-seguranca.pdf"], "expected_text": "quarenta e oito horas", "profile": "analista"}
 {"question": "Quando a autoridade de proteção de dados precisa ser comunicada de um vazamento?", "expected_documents": ["normas-seguranca.pdf"], "expected_text": "três dias úteis", "profile": "analista"}
-{"question": "Com que frequência acontecem os testes de phishing?", "expected_documents": ["normas-seguranca.pdf"], "expected_text": "a cada dois meses", "profile": "analista"}
+{"question": "Com que frequência acontecem os testes de phishing?", "expected_documents": ["normas-seguranca.pdf"], "expected_text": "a cada dois meses", "profile": "analista", "synonym": true}
 {"question": "A Beatriz tem experiência com Kafka?", "expected_documents": ["curriculo-ficticio.pdf"], "expected_text": "Kafka e Flink", "profile": "analista"}
 {"question": "Qual a formação acadêmica da Beatriz?", "expected_documents": ["curriculo-ficticio.pdf"], "expected_text": "Mestrado em Estatística", "profile": "analista"}
 {"question": "A candidata tem alguma certificação de nuvem?", "expected_documents": ["curriculo-ficticio.pdf"], "expected_text": "dados do Google Cloud", "profile": "analista"}
@@ -32,6 +32,26 @@
 {"question": "Em que cidades o programa de fidelidade vai começar?", "expected_documents": ["ata-comite.txt"], "expected_text": "Campinas e Sorocaba", "profile": "analista"}
 {"question": "Para onde o escritório vai se mudar?", "expected_documents": ["ata-comite.txt"], "expected_text": "estação Vila Madalena", "profile": "analista"}
 {"question": "Qual o limite do PIX à noite?", "expected_documents": ["limites-pix.txt"], "expected_text": "R$ 1.000 por transação", "profile": "analista"}
+{"question": "A firma paga cerveja no jantar?", "expected_documents": ["politica-viagens.docx"], "expected_text": "Bebidas alcoólicas não são reembolsadas", "profile": "analista", "synonym": true}
+{"question": "Se eu dormir na casa da minha tia, ganho alguma coisa?", "expected_documents": ["politica-viagens.docx"], "expected_text": "R$ 90 por noite", "profile": "analista", "synonym": true}
+{"question": "Levei uma infração dirigindo a serviço, quem paga?", "expected_documents": ["politica-viagens.docx"], "expected_text": "Multas de trânsito são de responsabilidade do condutor", "profile": "analista", "synonym": true}
+{"question": "Quantas malas posso levar no avião?", "expected_documents": ["politica-viagens.docx"], "expected_text": "uma bagagem despachada", "profile": "analista", "synonym": true}
+{"question": "Meu chefe sumiu e não autorizou minha ida, o que acontece?", "expected_documents": ["politica-viagens.docx"], "expected_text": "sobe automaticamente para o nível seguinte", "profile": "analista", "synonym": true}
+{"question": "Quanto sai o convênio de dentista?", "expected_documents": ["manual-beneficios.docx"], "expected_text": "R$ 18 por mês", "profile": "analista", "synonym": true}
+{"question": "Quanto tempo a funcionária fica afastada quando nasce o bebê?", "expected_documents": ["manual-beneficios.docx"], "expected_text": "licença-maternidade é de seis meses", "profile": "analista", "synonym": true}
+{"question": "Posso trocar parte do meu descanso anual por dinheiro?", "expected_documents": ["manual-beneficios.docx"], "expected_text": "venda de dez dias é permitida", "profile": "analista", "synonym": true}
+{"question": "A firma ajuda com a conta de luz de quem fica em home office?", "expected_documents": ["manual-beneficios.docx"], "expected_text": "R$ 120 mensais", "profile": "analista", "synonym": true}
+{"question": "Quanto a firma dá para a escolinha do meu bebê?", "expected_documents": ["manual-beneficios.docx"], "expected_text": "R$ 650 por filho", "profile": "analista", "synonym": true}
+{"question": "Dá para morar no exterior e continuar no emprego?", "expected_documents": ["manual-beneficios.docx"], "expected_text": "não pode passar de trinta dias por ano", "profile": "analista", "synonym": true}
+{"question": "Errei o login várias vezes, por quanto tempo fico sem entrar?", "expected_documents": ["normas-seguranca.pdf"], "expected_text": "bloqueada por quinze minutos", "profile": "analista", "synonym": true}
+{"question": "Furtaram meu laptop, o que eu faço?", "expected_documents": ["normas-seguranca.pdf"], "expected_text": "em até duas horas", "profile": "analista", "synonym": true}
+{"question": "Posso usar o wi-fi do aeroporto para trabalhar?", "expected_documents": ["normas-seguranca.pdf"], "expected_text": "com a conexão protegida ativa", "profile": "analista", "synonym": true}
+{"question": "De quanto em quanto tempo mandam golpes de mentira para testar a equipe?", "expected_documents": ["normas-seguranca.pdf"], "expected_text": "a cada dois meses", "profile": "analista", "synonym": true}
+{"question": "Que esporte a candidata pratica nas horas livres?", "expected_documents": ["curriculo-ficticio.pdf"], "expected_text": "Corrida de montanha", "profile": "analista", "synonym": true}
+{"question": "Onde a Beatriz fez faculdade?", "expected_documents": ["curriculo-ficticio.pdf"], "expected_text": "Universidade Estadual de Londrina", "profile": "analista", "synonym": true}
+{"question": "Quando vence o aluguel da sede?", "expected_documents": ["ata-comite.txt"], "expected_text": "termina em maio", "profile": "analista", "synonym": true}
+{"question": "Quanto tempo o consumidor fica na fila para ser atendido?", "expected_documents": ["ata-comite.txt"], "expected_text": "de nove para quatro minutos", "profile": "analista", "synonym": true}
+{"question": "Quanto posso transferir de madrugada?", "expected_documents": ["limites-pix.txt"], "expected_text": "R$ 1.000 por transação", "profile": "analista", "synonym": true}
 {"question": "Qual a receita de bolo de cenoura?", "expected_documents": [], "profile": "analista"}
 {"question": "Quem ganhou a Copa do Mundo de 2002?", "expected_documents": [], "profile": "analista"}
 {"question": "Qual a capital da Austrália?", "expected_documents": [], "profile": "analista"}

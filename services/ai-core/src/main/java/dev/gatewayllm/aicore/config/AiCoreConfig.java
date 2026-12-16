@@ -5,7 +5,7 @@ import dev.gatewayllm.aicore.adapter.out.litellm.LiteLlmEmbeddings;
 import dev.gatewayllm.aicore.adapter.out.litellm.LiteLlmModeloDeChat;
 import dev.gatewayllm.aicore.adapter.out.litellm.LiteLlmPropriedades;
 import dev.gatewayllm.aicore.adapter.out.pgvector.PgVectorTrechos;
-import dev.gatewayllm.aicore.adapter.out.texto.DivisorPorTokens;
+import dev.gatewayllm.aicore.adapter.out.texto.DivisorPorEstrutura;
 import dev.gatewayllm.aicore.adapter.out.texto.ExtratorTika;
 import dev.gatewayllm.aicore.application.BuscaDeTrechos;
 import dev.gatewayllm.aicore.application.Conversar;
@@ -58,7 +58,7 @@ class AiCoreConfig {
 
     @Bean
     DivisorDeTexto divisorDeTexto(RagPropriedades rag) {
-        return new DivisorPorTokens(rag.tokensPorTrecho(), rag.tokensDeSobreposicao());
+        return new DivisorPorEstrutura(rag.tokensPorTrecho());
     }
 
     @Bean

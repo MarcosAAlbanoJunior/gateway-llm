@@ -1,0 +1,46 @@
+{"question": "Com quanta antecedência preciso pedir uma viagem nacional?", "expected_documents": ["politica-viagens.docx"], "expected_text": "dez dias de antecedência", "profile": "analista"}
+{"question": "Quando posso voar de classe executiva?", "expected_documents": ["politica-viagens.docx"], "expected_text": "mais de nove horas de duração", "profile": "analista"}
+{"question": "Qual o limite da diária de hotel em capital?", "expected_documents": ["politica-viagens.docx"], "expected_text": "R$ 480 nas capitais", "profile": "analista"}
+{"question": "Quanto posso gastar com comida por dia em viagem?", "expected_documents": ["politica-viagens.docx"], "expected_text": "R$ 130 por dia", "profile": "analista"}
+{"question": "Quanto recebo por quilômetro se for com meu carro?", "expected_documents": ["politica-viagens.docx"], "expected_text": "R$ 1,15 por quilômetro", "profile": "analista"}
+{"question": "Em quantos dias entrego o relatório de despesas da viagem?", "expected_documents": ["politica-viagens.docx"], "expected_text": "sete dias corridos", "profile": "analista"}
+{"question": "O seguro-viagem cobre quanto de despesas médicas?", "expected_documents": ["politica-viagens.docx"], "expected_text": "sessenta mil dólares", "profile": "analista"}
+{"question": "Até que idade os filhos ficam no plano de saúde?", "expected_documents": ["manual-beneficios.docx"], "expected_text": "vinte e quatro anos", "profile": "analista"}
+{"question": "Quanto custa o plano odontológico?", "expected_documents": ["manual-beneficios.docx"], "expected_text": "R$ 18 por mês", "profile": "analista"}
+{"question": "Qual o valor diário do vale-refeição?", "expected_documents": ["manual-beneficios.docx"], "expected_text": "R$ 42", "profile": "analista"}
+{"question": "Quanto a empresa coloca na previdência privada?", "expected_documents": ["manual-beneficios.docx"], "expected_text": "cinco por cento do salário", "profile": "analista"}
+{"question": "Em quantos períodos posso dividir as férias?", "expected_documents": ["manual-beneficios.docx"], "expected_text": "até três períodos", "profile": "analista"}
+{"question": "Quantos dias o pai tem de licença?", "expected_documents": ["manual-beneficios.docx"], "expected_text": "trinta dias corridos", "profile": "analista"}
+{"question": "Qual o valor do auxílio-creche?", "expected_documents": ["manual-beneficios.docx"], "expected_text": "R$ 650 por filho", "profile": "analista"}
+{"question": "Tem verba para fazer cursos e tirar certificação?", "expected_documents": ["manual-beneficios.docx"], "expected_text": "R$ 3.000 por ano", "profile": "analista"}
+{"question": "Quantos dias por semana preciso ir ao escritório?", "expected_documents": ["manual-beneficios.docx"], "expected_text": "dois dias presenciais", "profile": "analista"}
+{"question": "Qual o tamanho mínimo da senha?", "expected_documents": ["normas-seguranca.pdf"], "expected_text": "no mínimo catorze caracteres", "profile": "analista"}
+{"question": "Perdi meu notebook, em quanto tempo devo avisar?", "expected_documents": ["normas-seguranca.pdf"], "expected_text": "em até duas horas", "profile": "analista"}
+{"question": "Posso usar um pendrive?", "expected_documents": ["normas-seguranca.pdf"], "expected_text": "Pendrives são bloqueados", "profile": "analista"}
+{"question": "De quanto em quanto tempo é feito o backup dos bancos?", "expected_documents": ["normas-seguranca.pdf"], "expected_text": "a cada seis horas", "profile": "analista"}
+{"question": "Qual o prazo para corrigir uma vulnerabilidade crítica?", "expected_documents": ["normas-seguranca.pdf"], "expected_text": "quarenta e oito horas", "profile": "analista"}
+{"question": "Quando a autoridade de proteção de dados precisa ser comunicada de um vazamento?", "expected_documents": ["normas-seguranca.pdf"], "expected_text": "três dias úteis", "profile": "analista"}
+{"question": "Com que frequência acontecem os testes de phishing?", "expected_documents": ["normas-seguranca.pdf"], "expected_text": "a cada dois meses", "profile": "analista"}
+{"question": "A Beatriz tem experiência com Kafka?", "expected_documents": ["curriculo-ficticio.pdf"], "expected_text": "Kafka e Flink", "profile": "analista"}
+{"question": "Qual a formação acadêmica da Beatriz?", "expected_documents": ["curriculo-ficticio.pdf"], "expected_text": "Mestrado em Estatística", "profile": "analista"}
+{"question": "A candidata tem alguma certificação de nuvem?", "expected_documents": ["curriculo-ficticio.pdf"], "expected_text": "dados do Google Cloud", "profile": "analista"}
+{"question": "Quais idiomas a engenheira de dados fala?", "expected_documents": ["curriculo-ficticio.pdf"], "expected_text": "espanhol intermediário", "profile": "analista"}
+{"question": "A Beatriz faz trabalho voluntário?", "expected_documents": ["curriculo-ficticio.pdf"], "expected_text": "escola pública do bairro Boqueirão", "profile": "analista"}
+{"question": "Quantos usuários ativos tem o aplicativo novo?", "expected_documents": ["ata-comite.txt"], "expected_text": "oitenta e cinco mil usuários ativos", "profile": "analista"}
+{"question": "Por que o custo de nuvem subiu?", "expected_documents": ["ata-comite.txt"], "expected_text": "armazenamento de imagens", "profile": "analista"}
+{"question": "Quando fica pronta a transcrição de áudio no atendimento?", "expected_documents": ["ata-comite.txt"], "expected_text": "primeira versão em janeiro", "profile": "analista"}
+{"question": "Em que cidades o programa de fidelidade vai começar?", "expected_documents": ["ata-comite.txt"], "expected_text": "Campinas e Sorocaba", "profile": "analista"}
+{"question": "Para onde o escritório vai se mudar?", "expected_documents": ["ata-comite.txt"], "expected_text": "estação Vila Madalena", "profile": "analista"}
+{"question": "Qual o limite do PIX à noite?", "expected_documents": ["limites-pix.txt"], "expected_text": "R$ 1.000 por transação", "profile": "analista"}
+{"question": "Qual a receita de bolo de cenoura?", "expected_documents": [], "profile": "analista"}
+{"question": "Quem ganhou a Copa do Mundo de 2002?", "expected_documents": [], "profile": "analista"}
+{"question": "Qual a capital da Austrália?", "expected_documents": [], "profile": "analista"}
+{"question": "Como trocar o pneu de uma bicicleta?", "expected_documents": [], "profile": "analista"}
+{"question": "Qual a distância da Terra à Lua?", "expected_documents": [], "profile": "analista"}
+{"question": "Que filme está em cartaz no cinema?", "expected_documents": [], "profile": "analista"}
+{"question": "Como faço para adotar um gato?", "expected_documents": [], "profile": "analista"}
+{"question": "Qual o valor da mensalidade do estacionamento?", "expected_documents": [], "profile": "analista"}
+{"question": "Quem é o presidente da empresa?", "expected_documents": [], "profile": "analista"}
+{"question": "Qual a meta de bônus da diretoria?", "expected_documents": [], "profile": "analista"}
+{"question": "A empresa oferece desconto em academia?", "expected_documents": [], "profile": "analista"}
+{"question": "Qual o limite de saque no caixa eletrônico?", "expected_documents": [], "profile": "analista"}

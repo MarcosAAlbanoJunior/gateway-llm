@@ -1,4 +1,4 @@
-package dev.gatewayllm.aicore.adapter.out.texto;
+package dev.gatewayllm.aicore.avaliacao;
 
 import dev.gatewayllm.aicore.application.DivisorDeTexto;
 import java.util.List;
@@ -6,15 +6,14 @@ import org.springframework.ai.document.Document;
 import org.springframework.ai.transformer.splitter.TokenTextSplitter;
 
 /**
- * Divide por tokens com o {@code TokenTextSplitter} do Spring AI, com sobreposição entre pedaços
- * (§5.1, passo 3.4). A contagem usa o tokenizador padrão do splitter; para o modelo de embedding ela
- * é aproximada, o que basta para o tamanho de um pedaço.
+ * Corte fixo por tokens com sobreposição, o primeiro divisor do projeto. Fica só na avaliação, como
+ * linha de base da comparação.
  */
-public final class DivisorPorTokens implements DivisorDeTexto {
+final class DivisorPorTokens implements DivisorDeTexto {
 
     private final TokenTextSplitter splitter;
 
-    public DivisorPorTokens(int tokensPorPedaco, int tokensDeSobreposicao) {
+    DivisorPorTokens(int tokensPorPedaco, int tokensDeSobreposicao) {
         this.splitter = TokenTextSplitter.builder()
                 .withChunkSize(tokensPorPedaco)
                 .withChunkOverlap(tokensDeSobreposicao)

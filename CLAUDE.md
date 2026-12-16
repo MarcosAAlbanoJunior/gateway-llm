@@ -24,6 +24,10 @@ Antes de mudar algo, leia `docs/SPEC.md` (o quê e o roteiro por fases) e o índ
 - TIA do ai-core: `./mvnw -q test` roda só os testes unitários, sem Docker, em segundos; uma classe:
   `./mvnw -q test -Dtest='<Classe>Test'`. Mudou um adapter de banco ou uma migração? Rode o IT dele:
   `./mvnw -q verify -Dtest=NONE -Dsurefire.failIfNoSpecifiedTests=false -Dit.test='<Classe>IT'`.
+- Avaliação da divisão em trechos (ADR-0017): com o compose de pé, em `services/ai-core`,
+  `(set -a; . ../../.env; set +a; ./mvnw -q test -Dtest=AvaliacaoDaDivisao)` compara os divisores com
+  `eval/dataset.jsonl` e imprime recall, scores e a calibração do score mínimo. Rode ao mudar a divisão, a
+  extração ou o `EMBEDDING_MODEL`. Ela não roda no `./mvnw test` nem no `verify`.
 - Schema do banco `aicore`: migrações do Flyway em `services/ai-core/src/main/resources/db/migration`
   (ADR-0016). Migração aplicada não se edita; mudança é migração nova.
 - Gate do web e do BFF: `npm ci && npm test && npm run build` na raiz. O `build` do BFF é só o

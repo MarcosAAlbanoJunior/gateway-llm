@@ -19,6 +19,10 @@ import org.springframework.boot.test.context.SpringBootTest;
             "gateway.litellm.chave-analista=sk-teste",
             "gateway.litellm.chave-gestor=sk-teste",
             "gateway.litellm.chave-ingestao=sk-teste",
+            "gateway.litellm.prefixo-da-pergunta=",
+            "gateway.litellm.prefixo-do-trecho=",
+            "gateway.rag.modelo-de-embedding=modelo-de-teste",
+            "gateway.rag.score-minimo=0.5",
             "spring.datasource.password=teste",
             "spring.flyway.enabled=false",
             // Tracing ligado, mas sem exportar: o traceId do evento final vem do span da requisição.

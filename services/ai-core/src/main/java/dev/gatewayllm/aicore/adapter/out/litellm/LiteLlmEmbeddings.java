@@ -12,8 +12,9 @@ import org.springframework.ai.openai.OpenAiEmbeddingOptions;
 
 /**
  * Modelos de embedding pelo LiteLLM (ADR-0003), um por chave virtual (ADR-0014). Os trechos da
- * ingestão usam a chave {@code ingestao}; a pergunta (busca e, depois, cache) usa a chave do perfil. Todo vetor devolvido é conferido contra a dimensão da
- * coluna do pgvector ({@code EMBEDDING_DIMENSION}, ADR-0016).
+ * ingestão usam a chave {@code ingestao}; a pergunta (busca e, depois, cache) usa a chave do perfil. Cada lado põe antes do texto o
+ * prefixo que o modelo espera (ADR-0018). Todo vetor devolvido é conferido contra a dimensão da coluna
+ * do pgvector ({@code EMBEDDING_DIMENSION}, ADR-0016).
  */
 public final class LiteLlmEmbeddings {
 
@@ -27,9 +28,9 @@ public final class LiteLlmEmbeddings {
 
     public static LiteLlmEmbeddings criar(LiteLlmPropriedades props, int dimensao) {
         var porPerfil = new EnumMap<Perfil, EmbeddingModel>(Perfil.class);
-        porPerfil.put(Perfil.ANALISTA, cliente(props, props.chaveAnalista(), dimensao));
-        porPerfil.put(Perfil.GESTOR, cliente(props, props.chaveGestor(), dimensao));
-        return new LiteLlmEmbeddings(cliente(props, props.chaveIngestao(), dimensao), porPerfil);
+        porPerfil.put(Perfil.ANALISTA, cliente(props, props.chaveAnalista(), props.prefixoDaPergunta(), dimensao));
+        porPerfil.put(Perfil.GESTOR, cliente(props, props.chaveGestor(), props.prefixoDaPergunta(), dimensao));
+        return new LiteLlmEmbeddings(cliente(props, props.chaveIngestao(), props.prefixoDoTrecho(), dimensao), porPerfil);
     }
 
     /** Modelo do embedding da pergunta, com a chave do perfil. */
@@ -47,7 +48,7 @@ public final class LiteLlmEmbeddings {
         return ingestao;
     }
 
-    private static EmbeddingModel cliente(LiteLlmPropriedades props, String chave, int dimensao) {
+    private static EmbeddingModel cliente(LiteLlmPropriedades props, String chave, String prefixo, int dimensao) {
         var opcoes = OpenAiEmbeddingOptions.builder()
                 .baseUrl(props.urlDaApi())
                 .apiKey(chave)
@@ -55,30 +56,33 @@ public final class LiteLlmEmbeddings {
                 // Sem isto o SDK pede base64. O LiteLLM descarta o parâmetro para o Ollama (drop_params).
                 .encodingFormat(OpenAiEmbeddingOptions.EncodingFormat.FLOAT)
                 .build();
-        return new DimensaoConferida(OpenAiEmbeddingModel.builder().options(opcoes).build(), dimensao);
+        return new ComPrefixo(OpenAiEmbeddingModel.builder().options(opcoes).build(), prefixo, dimensao);
     }
 
-    /** Falha com uma mensagem que nomeia a variável quando o vetor não tem a dimensão da coluna. */
-    static final class DimensaoConferida implements EmbeddingModel {
+    /** Põe o prefixo antes de cada texto e falha com uma mensagem que nomeia a variável quando o vetor não tem a dimensão da coluna. */
+    static final class ComPrefixo implements EmbeddingModel {
 
         private final EmbeddingModel modelo;
+        private final String prefixo;
         private final int dimensao;
 
-        DimensaoConferida(EmbeddingModel modelo, int dimensao) {
+        ComPrefixo(EmbeddingModel modelo, String prefixo, int dimensao) {
             this.modelo = modelo;
+            this.prefixo = prefixo;
             this.dimensao = dimensao;
         }
 
         @Override
         public EmbeddingResponse call(EmbeddingRequest request) {
-            EmbeddingResponse resposta = modelo.call(request);
+            EmbeddingResponse resposta = modelo.call(new EmbeddingRequest(
+                    request.getInstructions().stream().map(texto -> prefixo + texto).toList(), request.getOptions()));
             resposta.getResults().forEach(e -> conferir(e.getOutput()));
             return resposta;
         }
 
         @Override
         public float[] embed(Document document) {
-            return conferir(modelo.embed(document));
+            return embed(document.getText());
         }
 
         @Override
@@ -86,13 +90,12 @@ public final class LiteLlmEmbeddings {
             return dimensao;
         }
 
-        private float[] conferir(float[] vetor) {
+        private void conferir(float[] vetor) {
             if (vetor.length != dimensao) {
                 throw new IllegalStateException("o modelo de embedding devolveu " + vetor.length
                         + " dimensões, mas EMBEDDING_DIMENSION é " + dimensao
                         + "; ajuste a variável ao EMBEDDING_MODEL e crie uma migração nova (ADR-0016)");
             }
-            return vetor;
         }
     }
 }

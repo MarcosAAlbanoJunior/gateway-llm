@@ -8,6 +8,7 @@ import dev.gatewayllm.aicore.adapter.out.texto.DivisorPorEstrutura;
 import dev.gatewayllm.aicore.adapter.out.texto.ExtratorTika;
 import dev.gatewayllm.aicore.application.DivisorDeTexto;
 import dev.gatewayllm.aicore.domain.MascaradorDePii;
+import dev.gatewayllm.aicore.domain.Perfil;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -17,6 +18,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.embedding.EmbeddingModel;
@@ -31,6 +33,10 @@ import tools.jackson.databind.json.JsonMapper;
  *
  * <p>Um trecho acerta quando é do documento esperado e contém a frase esperada inteira, o que vale
  * para qualquer divisão. A busca é por cosseno em memória, como a do pgvector sem o índice.
+ *
+ * <p>Para medir outro modelo de embedding, suba o LiteLLM com outro {@code EMBEDDING_MODEL} e
+ * rode com a dimensão e os prefixos dele ({@code EMBEDDING_DIMENSION}, {@code EMBEDDING_QUERY_PREFIX} e
+ * {@code EMBEDDING_DOCUMENT_PREFIX}).
  */
 class AvaliacaoDaDivisao {
 
@@ -38,7 +44,8 @@ class AvaliacaoDaDivisao {
     static final int TOP_K = 4;
     static final String EM_USO = "estrutura 200";
 
-    record Pergunta(String texto, String documento, String frase, float[] vetor) {
+    /** {@code sinonimo}: a pergunta usa palavras diferentes das do documento. */
+    record Pergunta(String texto, String documento, String frase, boolean sinonimo, float[] vetor) {
         boolean temResposta() {
             return documento != null;
         }
@@ -48,14 +55,17 @@ class AvaliacaoDaDivisao {
 
     @Test
     void comparar() throws IOException {
-        EmbeddingModel embeddings = LiteLlmEmbeddings.criar(
+        String chave = System.getenv("LITELLM_KEY_INGESTAO");
+        var modelos = LiteLlmEmbeddings.criar(
                         new LiteLlmPropriedades(
                                 System.getenv().getOrDefault("LITELLM_URL", "http://localhost:4000"),
-                                "chat", "embedding", "nao-usada", "nao-usada", System.getenv("LITELLM_KEY_INGESTAO")),
-                        Integer.parseInt(System.getenv().getOrDefault("EMBEDDING_DIMENSION", "768")))
-                .daIngestao();
+                                "chat", "embedding", chave, "nao-usada", chave,
+                                obrigatoria("EMBEDDING_QUERY_PREFIX"),
+                                obrigatoria("EMBEDDING_DOCUMENT_PREFIX")),
+                        Integer.parseInt(System.getenv().getOrDefault("EMBEDDING_DIMENSION", "768")));
+        EmbeddingModel embeddings = modelos.daIngestao();
         Map<String, String> documentos = documentos();
-        List<Pergunta> perguntas = perguntas(embeddings);
+        List<Pergunta> perguntas = perguntas(modelos.doPerfil(Perfil.ANALISTA));
 
         var divisores = new LinkedHashMap<String, DivisorDeTexto>();
         divisores.put("tokens 500/50", new DivisorPorTokens(500, 50));
@@ -67,9 +77,10 @@ class AvaliacaoDaDivisao {
             divisores.put("semântica p" + percentil, new DivisorSemantico(embeddings, 300, percentil));
         }
 
-        System.out.println("| Divisão | Trechos | Recall@1 | Recall@4 | MRR | Com resposta: mín / p10 / mediana"
-                + " | Sem resposta: mediana / máx | Separação | Contexto (caracteres) |");
-        System.out.println("|---|---|---|---|---|---|---|---|---|");
+        System.out.println("| Divisão | Trechos | Recall@1 | Recall@4 | MRR"
+                + " | Sinônimos: recall@1 / @4 | Com resposta: mín / p10 / mediana"
+                + " | Sem resposta: mediana / máx | Separação | Contexto (caracteres) | Embeddings (s) |");
+        System.out.println("|---|---|---|---|---|---|---|---|---|---|---|");
         var medidas = new LinkedHashMap<String, Medida>();
         for (var d : divisores.entrySet()) {
             Medida medida = medir(d.getKey(), d.getValue(), documentos, perguntas, embeddings);
@@ -77,11 +88,14 @@ class AvaliacaoDaDivisao {
             System.out.println(medida.linha());
         }
 
-        // Para calibrar gateway.rag.score-minimo com a divisão em uso.
+        // Para calibrar o RAG_MIN_SCORE com a divisão em uso.
         Medida emUso = medidas.get(EM_USO);
         System.out.println("\n| Corte (" + EM_USO + ") | Acertos no top-" + TOP_K + " que sobram | Sem resposta que passam |");
         System.out.println("|---|---|---|");
-        for (int corte = 54; corte <= 70; corte += 2) {
+        // A faixa de scores muda com o modelo: vai do pior acerto ao melhor score sem resposta.
+        int primeiro = (int) Math.floor(100 * emUso.acertos().stream().mapToDouble(a -> a).min().orElseThrow());
+        int ultimo = (int) Math.ceil(100 * emUso.semResposta().getLast());
+        for (int corte = primeiro; corte <= ultimo; corte++) {
             double c = corte / 100.0;
             System.out.printf(Locale.ROOT, "| %.2f | %d de %d | %d de %d |%n", c,
                     emUso.acertos().stream().filter(s -> s >= c).count(), emUso.acertos().size(),
@@ -95,15 +109,22 @@ class AvaliacaoDaDivisao {
     static Medida medir(
             String nome, DivisorDeTexto divisor, Map<String, String> documentos, List<Pergunta> perguntas, EmbeddingModel embeddings) {
         var trechos = new ArrayList<Trecho>();
-        documentos.forEach((documento, texto) -> {
-            for (String pedaco : divisor.dividir(texto)) {
-                trechos.add(new Trecho(documento, pedaco, embeddings.embed(pedaco)));
+        long nanos = 0;
+        for (var documento : documentos.entrySet()) {
+            for (String pedaco : divisor.dividir(documento.getValue())) {
+                long inicio = System.nanoTime();
+                float[] vetor = embeddings.embed(pedaco);
+                nanos += System.nanoTime() - inicio;
+                trechos.add(new Trecho(documento.getKey(), pedaco, vetor));
             }
-        });
+        }
         assertThat(trechos).isNotEmpty();
 
         int acertosEm1 = 0;
         int acertosEmK = 0;
+        int sinonimos = 0;
+        int sinonimosEm1 = 0;
+        int sinonimosEmK = 0;
         double mrr = 0;
         long contexto = 0;
         var comResposta = new ArrayList<Double>();
@@ -130,6 +151,11 @@ class AvaliacaoDaDivisao {
             }
             acertosEm1 += posicao == 0 ? 1 : 0;
             acertosEmK += posicao < TOP_K ? 1 : 0;
+            if (p.sinonimo()) {
+                sinonimos++;
+                sinonimosEm1 += posicao == 0 ? 1 : 0;
+                sinonimosEmK += posicao < TOP_K ? 1 : 0;
+            }
             if (posicao < TOP_K) {
                 acertos.add(cosseno(p.vetor(), ordem.get(posicao).vetor()));
             } else {
@@ -143,10 +169,11 @@ class AvaliacaoDaDivisao {
                 .mapToDouble(c -> semResposta.stream().mapToDouble(s -> c > s ? 1 : 0).average().orElseThrow())
                 .average().orElseThrow();
         int n = comResposta.size();
-        String linha = String.format(Locale.ROOT, "| %s | %d | %.2f | %.2f | %.2f | %.2f / %.2f / %.2f | %.2f / %.2f | %.3f | %d |",
+        String linha = String.format(Locale.ROOT, "| %s | %d | %.2f | %.2f | %.2f | %d / %d de %d | %.2f / %.2f / %.2f | %.2f / %.2f | %.3f | %d | %.1f |",
                 nome, trechos.size(), (double) acertosEm1 / n, (double) acertosEmK / n, mrr / n,
+                sinonimosEm1, sinonimosEmK, sinonimos,
                 comResposta.getFirst(), comResposta.get(n / 10), comResposta.get(n / 2),
-                semResposta.get(semResposta.size() / 2), semResposta.getLast(), separacao, contexto / n);
+                semResposta.get(semResposta.size() / 2), semResposta.getLast(), separacao, contexto / n, nanos / 1e9);
         erros.forEach(e -> System.err.println("fora do top-" + TOP_K + " [" + nome + "] " + e));
         return new Medida(linha, acertos, semResposta);
     }
@@ -179,9 +206,15 @@ class AvaliacaoDaDivisao {
                     texto,
                     esperados.isEmpty() ? null : esperados.get(0).asString(),
                     esperados.isEmpty() ? null : no.get("expected_text").asString(),
+                    no.path("synonym").asBoolean(false),
                     embeddings.embed(texto)));
         }
         return perguntas;
+    }
+
+    /** Pode ser vazia, mas não faltar: a medição sairia pior sem dizer por quê. */
+    private static String obrigatoria(String variavel) {
+        return Objects.requireNonNull(System.getenv(variavel), "defina " + variavel);
     }
 
     static double cosseno(float[] a, float[] b) {

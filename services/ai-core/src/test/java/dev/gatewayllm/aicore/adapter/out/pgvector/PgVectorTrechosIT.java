@@ -42,6 +42,7 @@ class PgVectorTrechosIT {
             DockerImageName.parse("pgvector/pgvector:1.0.0-pg18").asCompatibleSubstituteFor("postgres"));
 
     static JdbcTemplate jdbc;
+    static String metadadosDoTrechoAntigo;
 
     /**
      * Como no compose (infra/postgres/init): o superusuário cria o usuário e o banco aicore e a
@@ -56,10 +57,15 @@ class PgVectorTrechosIT {
                 .execute("CREATE EXTENSION IF NOT EXISTS vector");
         var ds = dataSource("aicore", "aicore", "aicore");
         // Uma migração por vez, cada uma numa conexão nova, como acontece entre versões do ai-core.
+        jdbc = new JdbcTemplate(ds);
         for (MigrationInfo pendente : flyway(ds, null).info().pending()) {
+            if (pendente.getVersion().equals(MigrationVersion.fromVersion("3"))) {
+                jdbc.update("INSERT INTO vector_store (content, metadata, embedding)"
+                        + " VALUES ('antigo', '{\"document_id\": \"doc-antigo\"}', '[1,0,0,0]')");
+            }
             flyway(ds, pendente.getVersion()).migrate();
         }
-        jdbc = new JdbcTemplate(ds);
+        metadadosDoTrechoAntigo = jdbc.queryForObject("SELECT metadata::text FROM vector_store", String.class);
     }
 
     static Flyway flyway(PGSimpleDataSource ds, MigrationVersion ate) {
@@ -93,10 +99,14 @@ class PgVectorTrechosIT {
     final EmbeddingsFalsos doGestor = new EmbeddingsFalsos(DIMENSAO);
 
     PgVectorTrechos adapter() {
+        return adapter("modelo-atual");
+    }
+
+    PgVectorTrechos adapter(String modelo) {
         var porPerfil = new EnumMap<Perfil, EmbeddingModel>(Perfil.class);
         porPerfil.put(Perfil.ANALISTA, doAnalista);
         porPerfil.put(Perfil.GESTOR, doGestor);
-        return new PgVectorTrechos(jdbc, DIMENSAO, ingestao, porPerfil);
+        return new PgVectorTrechos(jdbc, DIMENSAO, modelo, ingestao, porPerfil);
     }
 
     static TrechoDeDocumento trecho(String doc, GrupoDeAcesso grupo, int indice, String texto) {
@@ -142,6 +152,7 @@ class PgVectorTrechosIT {
         assertThat(metadados.get("access_group").asString()).isEqualTo("gestores");
         assertThat(metadados.get("uploaded_by").asString()).isEqualTo("sub-gestor");
         assertThat(metadados.get("uploaded_at").asString()).isEqualTo("2026-12-14T12:00:00Z");
+        assertThat(metadados.get("embedding_model").asString()).isEqualTo("modelo-atual");
         assertThat(ingestao.textosRecebidos).containsExactlyInAnyOrder("meta de [CPF_1]", "segundo trecho");
     }
 
@@ -197,6 +208,38 @@ class PgVectorTrechosIT {
         } finally {
             jdbc.execute("ALTER DATABASE aicore RESET enable_seqscan");
         }
+    }
+
+    /** Até a V3, o único modelo padrão era o nomic-embed-text; com a etiqueta, voltar a ele acha o trecho. */
+    @Test
+    void aMigracaoDeveEtiquetarOsTrechosAntigosComOModeloQueOsGerou() {
+        var metadados = JsonMapper.shared().readTree(metadadosDoTrechoAntigo);
+
+        assertThat(metadados.get("embedding_model").asString()).isEqualTo("nomic-embed-text");
+        assertThat(metadados.get("document_id").asString()).isEqualTo("doc-antigo");
+    }
+
+    /** A etiqueta leva o prefixo do trecho (ADR-0018), com os caracteres que ele tiver. */
+    @Test
+    void deveAceitarEtiquetaComAspasEBarras() {
+        for (var e : List.of(ingestao, doGestor)) {
+            e.fixar("regra", 1, 0, 0, 0).fixar(PERGUNTA, 1, 0, 0, 0);
+        }
+        var adapter = adapter("modelo [título: 'a' \"b\" \\ | texto: ]");
+        adapter.gravar(List.of(trecho("doc-1", GrupoDeAcesso.GESTORES, 0, "regra")));
+
+        assertThat(adapter.buscar(Perfil.GESTOR, PERGUNTA, Perfil.GESTOR.gruposDeAcesso(), 3)).hasSize(1);
+    }
+
+    /** Vetores de modelos diferentes não são comparáveis, mesmo com a mesma dimensão. */
+    @Test
+    void naoDeveDevolverTrechoGravadoComOutroModeloDeEmbedding() {
+        gravarUmTrechoPorGrupo();
+        jdbc.update("UPDATE vector_store SET metadata = metadata - 'embedding_model' WHERE metadata->>'document_id' = 'doc-publico'");
+
+        assertThat(adapter("modelo-novo").buscar(Perfil.GESTOR, PERGUNTA, Perfil.GESTOR.gruposDeAcesso(), 10)).isEmpty();
+        assertThat(adapter().buscar(Perfil.GESTOR, PERGUNTA, Perfil.GESTOR.gruposDeAcesso(), 10))
+                .extracting(Fonte::idDoDocumento).containsExactly("doc-gestores", "doc-analistas");
     }
 
     @Test

@@ -15,6 +15,7 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.ai.document.Document;
 
 /** Embeddings contra um LiteLLM falso, que responde como {@code /v1/embeddings} da OpenAI. */
 class LiteLlmEmbeddingsTest {
@@ -50,7 +51,8 @@ class LiteLlmEmbeddingsTest {
 
     private LiteLlmEmbeddings adapter(int dimensao) {
         String url = "http://127.0.0.1:" + servidor.getAddress().getPort();
-        var props = new LiteLlmPropriedades(url, "chat", "embedding", "sk-analista", "sk-gestor", "sk-ingestao");
+        var props = new LiteLlmPropriedades(url, "chat", "embedding", "sk-analista", "sk-gestor", "sk-ingestao",
+                "pergunta: ", "trecho: ");
         return LiteLlmEmbeddings.criar(props, dimensao);
     }
 
@@ -71,6 +73,20 @@ class LiteLlmEmbeddingsTest {
         adapter.doPerfil(Perfil.GESTOR).embed("pergunta do gestor");
 
         assertThat(autorizacoes).containsExactly("Bearer sk-analista", "Bearer sk-gestor");
+    }
+
+    /** Há modelos que esperam saber se o texto é pergunta ou documento. */
+    @Test
+    void devePorOPrefixoDeCadaLadoAntesDoTexto() {
+        var adapter = adapter(3);
+
+        adapter.daIngestao().embed("um trecho");
+        adapter.daIngestao().embed(new Document("um documento"));
+        adapter.doPerfil(Perfil.ANALISTA).embed("qual o limite?");
+
+        assertThat(corpos.get(0)).contains("\"trecho: um trecho\"");
+        assertThat(corpos.get(1)).contains("\"trecho: um documento\"");
+        assertThat(corpos.get(2)).contains("\"pergunta: qual o limite?\"");
     }
 
     @Test

@@ -27,7 +27,12 @@ Antes de mudar algo, leia `docs/SPEC.md` (o quê e o roteiro por fases) e o índ
 - Avaliação da divisão em trechos (ADR-0017): com o compose de pé, em `services/ai-core`,
   `(set -a; . ../../.env; set +a; ./mvnw -q test -Dtest=AvaliacaoDaDivisao)` compara os divisores com
   `eval/dataset.jsonl` e imprime recall, scores e a calibração do score mínimo. Rode ao mudar a divisão, a
-  extração ou o `EMBEDDING_MODEL`. Ela não roda no `./mvnw test` nem no `verify`.
+  extração ou o `EMBEDDING_MODEL` (ADR-0018). Para medir outro modelo, **pare o ai-core antes**
+  (`docker compose -f infra/docker-compose.yml stop ai-core`): um upload durante a medição gravaria vetores
+  de um modelo com a etiqueta do outro. Depois suba o LiteLLM com `EMBEDDING_MODEL=<modelo> docker compose
+  -f infra/docker-compose.yml up -d --wait litellm` e, com o `.env` carregado, exporte
+  `EMBEDDING_DIMENSION`, `EMBEDDING_QUERY_PREFIX` e `EMBEDDING_DOCUMENT_PREFIX` dele. No fim,
+  `docker compose -f infra/docker-compose.yml up -d --wait` volta tudo ao `.env`. Ela não roda no `./mvnw test` nem no `verify`.
 - Schema do banco `aicore`: migrações do Flyway em `services/ai-core/src/main/resources/db/migration`
   (ADR-0016). Migração aplicada não se edita; mudança é migração nova.
 - Gate do web e do BFF: `npm ci && npm test && npm run build` na raiz. O `build` do BFF é só o

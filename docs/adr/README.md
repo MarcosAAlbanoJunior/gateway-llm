@@ -19,3 +19,4 @@
 | [0015](0015-mascarar-pii-na-ingestao.md) | Mascarar PII na ingestão e na pergunta, e desligar o log do LiteLLM | Aceito | Banco só com texto mascarado; LiteLLM sem log de mensagens. |
 | [0016](0016-versionar-o-schema-do-aicore-com-flyway.md) | Versionar o schema do banco aicore com Flyway | Aceito | Flyway cria o schema; PgVectorStore sem initialize-schema; dimensão por EMBEDDING_DIMENSION. |
 | [0017](0017-dividir-documentos-pela-estrutura.md) | Dividir documentos pela estrutura, com teto de tokens | Aceito | Uma seção por trecho, com o título e teto de 200 tokens; medido contra corte fixo e semântica. |
+| [0018](0018-usar-o-embeddinggemma-como-modelo-de-embedding.md) | Usar o embeddinggemma como modelo de embedding | Aceito | Multilíngue e com prefixos: acha o trecho certo no top-4 em todas as perguntas do dataset; a busca só vê trechos do modelo em uso |

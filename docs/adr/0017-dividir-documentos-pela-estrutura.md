@@ -50,6 +50,7 @@ tabela, entre frases e, em último caso, entre palavras, e cada parte repete o t
   Acima disso o arquivo é recusado com 422.
 - O `top-k` continua 4: com 8 trechos, o recall é o mesmo. O score mínimo (ADR-0006) passa de 0,57 a
   0,58, o maior corte medido que não perde nenhum acerto do top-4. Com 0,60 já se perde 1 dos 30.
+  Esse corte vale para o `nomic-embed-text`; o ADR-0018 trocou o modelo e recalibrou.
 
 ## Alternativas consideradas
 - **Corte fixo por tokens:** o mais simples, e o de 500 tokens tem o maior recall@4 (0,94 com a extração

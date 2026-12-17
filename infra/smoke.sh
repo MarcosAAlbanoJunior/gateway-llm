@@ -75,6 +75,13 @@ resposta=$(curl -s "$LITELLM/v1/chat/completions" \
   jq -r '.choices[0].message.content // empty' 2>/dev/null)
 if [[ -n $resposta ]]; then passou "chat no LiteLLM"; else falhou "chat no LiteLLM" "sem resposta do modelo"; fi
 
+# Com OLLAMA_RUNTIME=nvidia, o modelo que acabou de responder tem de estar na GPU, ao menos em parte. Sem a
+# placa visível, o Ollama cai para a CPU sem avisar.
+if [[ ${OLLAMA_RUNTIME:-runc} == nvidia ]]; then
+  processador=$("${COMPOSE[@]}" exec -T ollama ollama ps </dev/null 2>/dev/null | grep -F "$CHAT_MODEL")
+  if grep -q 'GPU' <<<"$processador"; then passou "Ollama na GPU"; else falhou "Ollama na GPU" "${processador:-$CHAT_MODEL não está carregado}"; fi
+fi
+
 # 2. Embeddings pelo LiteLLM
 dimensao=$(curl -s "$LITELLM/v1/embeddings" \
   -H "Authorization: Bearer $LITELLM_MASTER_KEY" -H 'Content-Type: application/json' \

@@ -20,7 +20,8 @@ infra/smoke.sh                                   # confere cada serviço; sai co
 ```
 
 Na primeira subida, o serviço `ollama-init` baixa os modelos de chat e de embedding (cerca de
-1,6 GB com os modelos padrão), e o `--wait` só volta depois disso. O Ollama roda em CPU.
+1,6 GB com os modelos padrão), e o `--wait` só volta depois disso. O Ollama roda em CPU; com placa
+NVIDIA, veja [Usar a GPU](#usar-a-gpu).
 
 Para derrubar: `docker compose -f infra/docker-compose.yml down`. Os dados ficam nos volumes;
 `down -v` apaga tudo, inclusive os modelos baixados.
@@ -34,6 +35,24 @@ do npm). Abra http://localhost:3000, entre como `analista` ou `gestor` e pergunt
 
 Para desenvolver um módulo fora do container, veja o README dele (`services/ai-core`, `apps/bff`,
 `apps/web`): pare o serviço correspondente no compose e rode o módulo no host, nas mesmas portas.
+
+## Usar a GPU
+
+Opcional, para placa NVIDIA com o driver já instalado (`nvidia-smi` deve responder).
+
+1. Instale o NVIDIA Container Toolkit pelo
+   [guia oficial](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html).
+2. Registre o runtime no Docker. O segundo comando para os contêineres em execução na máquina:
+
+   ```sh
+   sudo nvidia-ctk runtime configure --runtime=docker
+   sudo systemctl restart docker
+   ```
+3. No `.env`, ponha `OLLAMA_RUNTIME=nvidia` e suba de novo com `docker compose -f infra/docker-compose.yml up -d --wait`.
+
+Depois de uma pergunta, `docker compose -f infra/docker-compose.yml exec ollama ollama ps` mostra `100% GPU`, e o
+`infra/smoke.sh` confere isso. Se o modelo não couber na memória da placa, o Ollama divide com a CPU. Para voltar
+à CPU, use `OLLAMA_RUNTIME=runc`.
 
 ## Serviços e portas
 

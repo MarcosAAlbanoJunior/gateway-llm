@@ -78,6 +78,9 @@ describe('tela de chat', () => {
 
     const fontes = await screen.findByRole('list', { name: 'Fontes' });
     const [primeira, segunda] = within(fontes).getAllByRole('listitem');
+    expect(screen.getByText('Com base nos documentos')).toBeDefined();
+    expect(within(primeira!).getByText('[1]')).toBeDefined();
+    expect(within(segunda!).getByText('[2]')).toBeDefined();
     expect(within(primeira!).getByText('Bônus 2027')).toBeDefined();
     expect(within(primeira!).getByText('trecho 0')).toBeDefined();
     expect(within(primeira!).getByText('0.87')).toBeDefined();
@@ -154,6 +157,7 @@ describe('tela de chat', () => {
     expect(screen.queryByRole('list', { name: 'Fontes' })).toBeNull();
     expect(screen.queryByText(/confirme com o RH/i)).toBeNull();
     expect(screen.queryByText(/conhecimento geral/i)).toBeNull();
+    expect(screen.queryByText(/com base nos documentos/i)).toBeNull();
   });
 
   it('mostra a resposta crescendo conforme os deltas chegam', async () => {

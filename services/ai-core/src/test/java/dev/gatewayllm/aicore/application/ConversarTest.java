@@ -140,6 +140,37 @@ class ConversarTest {
     }
 
     @Test
+    void deveDevolverComoFonteSoOTrechoCitadoEGuardarTodosOsRecuperados() {
+        var fraca = new Fonte("doc-3", "Refeitório", 0, 0.2, "Horário do refeitório.");
+        var recebidos = new ArrayList<String>();
+
+        var resultado = conversar(new ModeloFake("É de R$ 1.000 ", "[2", "]."), new BuscaFake(BONUS, PIX, fraca))
+                .executar(new Solicitante("s", Perfil.GESTOR), List.of(), "qual o limite?", recebidos::add);
+
+        assertThat(String.join("", recebidos)).isEqualTo("É de R$ 1.000 [1].");
+        assertThat(resultado.fontes()).containsExactly(PIX);
+        assertThat(resultado.recuperados()).containsExactly(BONUS, PIX, fraca);
+    }
+
+    @Test
+    void deveTratarComoSemRespostaOTextoSoComCitacaoInexistente() {
+        var recebidos = new ArrayList<String>();
+
+        var resultado = perguntar(new ModeloFake("[5]").depois("O RH confirma."), TipoDaPergunta.EMPRESA, "e academia?", recebidos);
+
+        assertThat(recebidos).containsExactly("O RH confirma.");
+        assertThat(resultado.origem()).isEqualTo(OrigemDaResposta.NAO_ENCONTRADA);
+    }
+
+    @Test
+    void deveGuardarOsRecuperadosTambemQuandoElesNaoRespondem() {
+        var resultado = perguntar(new ModeloFake("SEM_RESPOSTA"), new BuscaFake(BONUS), new ClassificadorFake(TipoDaPergunta.EMPRESA), "academia?");
+
+        assertThat(resultado.fontes()).isEmpty();
+        assertThat(resultado.recuperados()).containsExactly(BONUS);
+    }
+
+    @Test
     void deveExplicarEmTermosGeraisQuandoOModeloSinalizaQueOsTrechosNaoRespondem() {
         var modelo = new ModeloFake("SEM_", "RESPOSTA").depois("Costuma ser um benefício. O RH confirma.");
         var recebidos = new ArrayList<String>();
@@ -400,7 +431,7 @@ class ConversarTest {
 
         conversar(modelo, new BuscaFake(BONUS)).executar(new Solicitante("sub-1", Perfil.ANALISTA), List.of(), "oi?", recebidos::add);
 
-        assertThat(recebidos).containsExactly("Olá", ", ", "mundo");
+        assertThat(recebidos).containsExactly("Olá", ",", " mundo");
     }
 
     @Test
@@ -443,7 +474,7 @@ class ConversarTest {
 
     @Test
     void deveDevolverAsFontesEAVersaoDoPromptDoRagQuandoHaContexto() {
-        var resultado = conversar(new ModeloFake("a"), new BuscaFake(BONUS, PIX))
+        var resultado = conversar(new ModeloFake("a [1][2]"), new BuscaFake(BONUS, PIX))
                 .executar(new Solicitante("s", Perfil.GESTOR), List.of(), "p", t -> {});
 
         assertThat(resultado.modelo()).isEqualTo("modelo-x");
@@ -464,7 +495,7 @@ class ConversarTest {
         assertThat(modelo.instrucoesRecebidas).isEqualTo("Explique.");
         assertThat(modelo.perguntaRecebida).isEqualTo("Pergunta: oi");
         assertThat(recebidos).containsExactly("O RH confirma.");
-        assertThat(resultado).isEqualTo(new ResultadoDaConversa("modelo-x", "rag-v1", new Uso(12, 3), List.of(), false, false, Optional.empty(), OrigemDaResposta.NAO_ENCONTRADA));
+        assertThat(resultado).isEqualTo(new ResultadoDaConversa("modelo-x", "rag-v1", new Uso(12, 3), List.of(), List.of(), false, false, Optional.empty(), OrigemDaResposta.NAO_ENCONTRADA));
     }
 
     @Test

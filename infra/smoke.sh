@@ -183,8 +183,8 @@ fi
 
 # 9. Tracer da Fase 2: o gestor envia um documento para gestores e o encontra; o analista não o vê
 # nem grava em gestores; o CPF do documento não chega ao banco (ADR-0005, ADR-0011, ADR-0015).
-# O marcador são palavras sorteadas, que o embedding distingue bem dos documentos de execuções
-# anteriores (um sufixo hexadecimal quase não muda o vetor). O CPF é válido e novo a cada execução.
+# O nome do projeto e a senha (o marcador) são palavras sorteadas: o nome, que vai na pergunta, separa o documento
+# dos de execuções anteriores (um sufixo hexadecimal quase não muda o vetor). O CPF é válido e novo a cada execução.
 PALAVRAS=(girassol trombeta cobalto veleiro pimenta granito coruja lanterna marfim tambor cerrado
   orvalho sardinha bigorna farol canela mosaico jangada quartzo violino abacaxi caravela ferrugem
   gaivota hortela jabuti lavanda mandacaru nogueira pandeiro quindim restinga tucano urtiga vagalume
@@ -223,8 +223,10 @@ limpar_fase2() {
 trap limpar_fase2 EXIT
 marcador=$(sortear_palavras)
 cpf=$(cpf_valido)
-pergunta_fase2="Qual a senha do cofre do projeto: $marcador?"
-printf 'Senha do cofre do projeto: %s. CPF do responsável: %s.\n' "$marcador" "$cpf" >"$tmp_fase2/cofre.txt"
+projeto=$(sortear_palavras | cut -d' ' -f1,2)
+# Sem o marcador: com a resposta já na pergunta, o modelo às vezes a recusava (5 de 20).
+pergunta_fase2="Qual a senha do cofre do projeto $projeto?"
+printf 'Senha do cofre do projeto %s: %s. CPF do responsável: %s.\n' "$projeto" "$marcador" "$cpf" >"$tmp_fase2/cofre.txt"
 saida=$(infra/chat-e2e.sh gestor --upload "$tmp_fase2/cofre.txt" gestores "smoke: cofre" 2>&1)
 documento=$(grep '^{' <<<"$saida" | jq -r '.documentId // empty' 2>/dev/null)
 if [[ -z $documento ]]; then

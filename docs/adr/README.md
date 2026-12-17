@@ -26,3 +26,4 @@
 | [0022](0022-responder-com-temperatura-0.md) | Responder com temperatura 0, configurável | Aceito | `CHAT_TEMPERATURE`; com a do modelo, a mesma pergunta ora acertava, ora negava o documento. |
 | [0023](0023-responder-perguntas-gerais-e-conversa.md) | Responder perguntas gerais e conversa, distinguindo-as das perguntas sobre a empresa | Aceito | Sem trecho que sirva, o modelo classifica a pergunta; a da empresa continua "não encontrei". Evento final com a origem. |
 | [0024](0024-explicar-sem-base-nos-documentos.md) | Explicar em termos gerais o que os documentos não respondem, conferindo a explicação no código | Aceito | O modelo sinaliza que os trechos não respondem; a explicação geral sai sem dado, lei, nome ou regra da empresa. |
+| [0025](0025-mostrar-so-as-fontes-citadas.md) | Mostrar só as fontes citadas, renumeradas na ordem em que aparecem | Aceito | Citação inexistente sai do texto; sem citação, vai o trecho mais parecido com a resposta. |

@@ -80,7 +80,7 @@ flowchart TB
   serve{"Os trechos<br/>respondem?"}
   modelo["Responde com o contexto<br/>(modelo de chat, em streaming)"]
   geral["Conversa ou responde com<br/>conhecimento geral, sem fontes<br/>(modelo de chat, em streaming)"]
-  citadas["Só as fontes citadas<br/><b>#56</b>"]
+  citadas["Deixa só as fontes citadas,<br/>renumeradas"]
   mais["Pesquisa de novo<br/>se faltar informação<br/><b>#50</b>"]
   aud["Grava a auditoria<br/><b>#34</b>"]
   fim(["Evento final: origem, fontes, assunto e traceId"])
@@ -95,9 +95,8 @@ flowchart TB
   confere -->|"não"| fim
   tipo -->|"geral ou conversa"| geral --> fim
   corte -->|"sim"| modelo --> serve
-  serve -->|"sim"| fim
+  serve -->|"sim"| citadas --> fim
   serve -->|"não"| tipo
-  modelo -.-> citadas -.-> fim
   modelo -.-> mais -.-> busca
   falta -.-> hit
   ass -.->|"não"| hit
@@ -108,8 +107,8 @@ flowchart TB
 
   classDef hoje fill:#d9f2e3,stroke:#1f7a4d,color:#10301f
   classDef plano fill:#ffe9cc,stroke:#c26a00,color:#4a2900,stroke-dasharray:5 4
-  class p,jwt,pii,ass,falta,busca,corte,tipo,ajuda,confere,nao,serve,geral,modelo,fim hoje
-  class hit,aud,citadas,mais plano
+  class p,jwt,pii,ass,falta,busca,corte,tipo,ajuda,confere,nao,serve,geral,modelo,citadas,fim hoje
+  class hit,aud,mais plano
 ```
 
 A busca roda antes da classificação: uma pergunta que parece geral ("quem é Fulana?") pode estar respondida num
@@ -173,7 +172,6 @@ flowchart LR
 | [#37](https://github.com/MarcosAAlbanoJunior/gateway-llm/issues/37) | Trace desde o navegador e link "ver trace" | web, BFF, collector | |
 | [#38](https://github.com/MarcosAAlbanoJunior/gateway-llm/issues/38) | Nada: o smoke passa a conferir a Fase 3 inteira | `infra/smoke.sh` | #33 a #37 |
 | [#46](https://github.com/MarcosAAlbanoJunior/gateway-llm/issues/46) | Logs num lugar só, pesquisáveis e ligados ao trace | infra, BFF, ai-core, Grafana | |
-| [#56](https://github.com/MarcosAAlbanoJunior/gateway-llm/issues/56) | Só as fontes que a resposta citou | ai-core, web | |
 | [#50](https://github.com/MarcosAAlbanoJunior/gateway-llm/issues/50) | Mais de uma busca por pergunta, quando preciso | ai-core | |
 | [#39](https://github.com/MarcosAAlbanoJunior/gateway-llm/issues/39) | Talvez o Langfuse, depois de um ADR | collector | #33 |
 

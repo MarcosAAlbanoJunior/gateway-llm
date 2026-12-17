@@ -12,7 +12,7 @@ interface Troca {
   resposta: string;
   estado: 'respondendo' | 'pronta' | 'erro';
   erro?: string;
-  /** Trechos de documento usados na resposta, do evento final. */
+  /** Trechos de documento que a resposta citou, do evento final. */
   fontes?: Fonte[];
   origem?: Origem;
   /** O que o ai-core tirou da conversa para entender a pergunta. */
@@ -163,6 +163,7 @@ export default function App({ navegar = (url) => window.location.assign(url) }: 
                 <p className="balao balao-pergunta">{t.pergunta}</p>
                 {t.assunto && <p className="assunto">Entendi que é sobre: {t.assunto}</p>}
                 {t.resposta && <p className="balao balao-resposta">{t.resposta}</p>}
+                {t.origem === 'documents' && <p className="origem">Com base nos documentos</p>}
                 {t.fontes && t.fontes.length > 0 && <Fontes fontes={t.fontes} />}
                 {t.origem === 'general' && <p className="origem">Conhecimento geral, não é regra da empresa.</p>}
                 {t.origem === 'not_found' && <p className="origem">Não encontrei isso nos documentos. Confirme com o RH.</p>}

@@ -8,6 +8,8 @@ import java.util.Optional;
  * Fim de uma conversa: o que vai no evento final do {@code POST /chat} (§5.3), menos o trace.
  *
  * @param uso tokens da resposta; as chamadas que acham o assunto e o tipo da pergunta não entram
+ * @param fontes os trechos que a resposta citou, na ordem dos números do texto (ADR-0025); vai à tela
+ * @param recuperados todos os que a busca trouxe, também os que ficaram abaixo do score mínimo, para a auditoria (#34)
  * @param assunto o assunto que faltava na pergunta (ADR-0021); vazio se nada faltava
  */
 public record ResultadoDaConversa(
@@ -15,6 +17,7 @@ public record ResultadoDaConversa(
         String versaoDoPrompt,
         Uso uso,
         List<Fonte> fontes,
+        List<Fonte> recuperados,
         boolean respondidaSemModelo,
         boolean servidaDoCache,
         Optional<String> assunto,
@@ -22,5 +25,6 @@ public record ResultadoDaConversa(
 
     public ResultadoDaConversa {
         fontes = List.copyOf(fontes);
+        recuperados = List.copyOf(recuperados);
     }
 }

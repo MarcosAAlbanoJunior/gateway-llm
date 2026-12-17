@@ -117,7 +117,6 @@ flowchart LR
   llm["<b>LiteLLM</b>"]
   passos["Passos do RAG no trace<br/><b>#33</b>"]
   met["Métricas do RAG e do modelo<br/><b>#35</b>"]
-  seguro["Erro do modelo sem o<br/>texto da pergunta<br/><b>#43</b>"]
   col["<b>OTel Collector</b><br/>:4317 e :4318"]
   tempo[("<b>Tempo</b><br/>traces")]
   prom[("<b>Prometheus</b> :9090<br/>por ora, só métricas do<br/>collector e dele mesmo")]
@@ -133,13 +132,12 @@ flowchart LR
   col --> tempo --> graf
   col -->|"métricas"| prom --> graf
   bff --> log
-  core --> log
+  core -->|"erro do modelo<br/>sem o texto do pedido"| log
   llm --> log
 
   web -.-> col
   core -.-> passos -.-> col
   core -.-> met -.-> col
-  core -.-> seguro -.-> log
   graf -.- dash
   log -.-> coleta -.-> graf
   col -.-> lang
@@ -147,7 +145,7 @@ flowchart LR
   classDef hoje fill:#d9f2e3,stroke:#1f7a4d,color:#10301f
   classDef plano fill:#ffe9cc,stroke:#c26a00,color:#4a2900,stroke-dasharray:5 4
   class bff,core,llm,col,tempo,prom,graf,log hoje
-  class web,passos,met,seguro,dash,lang,coleta plano
+  class web,passos,met,dash,lang,coleta plano
 ```
 
 - Uma pergunta gera um trace só, do BFF ao LiteLLM, sem texto de pergunta, resposta ou documento (ADR-0019).
@@ -157,16 +155,15 @@ flowchart LR
 
 | Issue | O que entra | Onde | Depende de |
 |---|---|---|---|
-| [#43](https://github.com/MarcosAAlbanoJunior/gateway-llm/issues/43) | Erro do modelo sem o texto da pergunta no log | ai-core | |
 | [#33](https://github.com/MarcosAAlbanoJunior/gateway-llm/issues/33) | Um span para cada passo do RAG | ai-core | |
 | [#34](https://github.com/MarcosAAlbanoJunior/gateway-llm/issues/34) | Tabela `retrieval_audit` | ai-core, banco `aicore` | |
 | [#35](https://github.com/MarcosAAlbanoJunior/gateway-llm/issues/35) | Métricas do ai-core, pelo collector | ai-core, collector, Prometheus | |
 | [#36](https://github.com/MarcosAAlbanoJunior/gateway-llm/issues/36) | Dashboards de consumo, saúde e qualidade | Grafana | #35 |
 | [#37](https://github.com/MarcosAAlbanoJunior/gateway-llm/issues/37) | Trace desde o navegador e link "ver trace" | web, BFF, collector | |
 | [#38](https://github.com/MarcosAAlbanoJunior/gateway-llm/issues/38) | Nada: o smoke passa a conferir a Fase 3 inteira | `infra/smoke.sh` | #33 a #37 |
-| [#46](https://github.com/MarcosAAlbanoJunior/gateway-llm/issues/46) | Logs num lugar só, pesquisáveis e ligados ao trace | infra, BFF, ai-core, Grafana | #43 |
-| [#49](https://github.com/MarcosAAlbanoJunior/gateway-llm/issues/49) | Conversa e conhecimento geral, com o RAG como base | ai-core, web | #48 |
-| [#50](https://github.com/MarcosAAlbanoJunior/gateway-llm/issues/50) | Mais de uma busca por pergunta, quando preciso | ai-core | #48 |
+| [#46](https://github.com/MarcosAAlbanoJunior/gateway-llm/issues/46) | Logs num lugar só, pesquisáveis e ligados ao trace | infra, BFF, ai-core, Grafana | |
+| [#49](https://github.com/MarcosAAlbanoJunior/gateway-llm/issues/49) | Conversa e conhecimento geral, com o RAG como base | ai-core, web | |
+| [#50](https://github.com/MarcosAAlbanoJunior/gateway-llm/issues/50) | Mais de uma busca por pergunta, quando preciso | ai-core | |
 | [#39](https://github.com/MarcosAAlbanoJunior/gateway-llm/issues/39) | Talvez o Langfuse, depois de um ADR | collector | #33 |
 
 Ainda sem issue: orçamento, rate limit e fallback (Fase 4), cache semântico (Fase 5), busca híbrida, reranking e

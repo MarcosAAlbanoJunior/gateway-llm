@@ -105,7 +105,8 @@ public final class LiteLlmAssuntoDaPergunta implements AssuntoDaPergunta {
         }
         mensagens.add(new UserMessage(texto(anteriores, pergunta)));
         var opcoes = ((OpenAiChatOptions) cliente.getOptions()).mutate().customHeaders(cabecalhosDoTrace.get()).build();
-        var resultado = cliente.call(new Prompt(mensagens, opcoes)).getResult();
+        var resultado = LiteLlmFalhouException.traduzindo(
+                "assunto da pergunta", () -> cliente.call(new Prompt(mensagens, opcoes))).getResult();
         return resultado == null ? Optional.empty() : assunto(resultado.getOutput().getText(), anteriores, pergunta);
     }
 

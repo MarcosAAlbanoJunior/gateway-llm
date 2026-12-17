@@ -74,6 +74,9 @@ Antes de mudar algo, leia `docs/SPEC.md` (o quê e o roteiro por fases) e o índ
   `traceId` do evento final abre a pergunta inteira no Tempo, do BFF ao LiteLLM. Antes de ligar a observação
   de outra biblioteca, confira se ela registra conteúdo (ADR-0019). Os spans próprios do RAG são do #33.
 
+- Chamada nova ao LiteLLM passa por `LiteLlmFalhouException`: a exceção do provedor pode repetir o pedido e não pode
+  chegar ao log (SPEC §6.1). O `TraceUnicoTest` confere, com um LiteLLM falso que devolve o pedido no erro.
+
 ## Regras
 
 - `docs/ARQUITETURA.md` acompanha o código, no mesmo PR. Atualize os desenhos e a tabela de issues quando a

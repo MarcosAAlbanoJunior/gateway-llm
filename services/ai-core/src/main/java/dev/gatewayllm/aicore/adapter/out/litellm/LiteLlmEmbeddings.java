@@ -29,9 +29,11 @@ public final class LiteLlmEmbeddings {
 
     public static LiteLlmEmbeddings criar(LiteLlmPropriedades props, int dimensao, ObservationRegistry observacoes) {
         var porPerfil = new EnumMap<Perfil, EmbeddingModel>(Perfil.class);
-        porPerfil.put(Perfil.ANALISTA, cliente(props, props.chaveAnalista(), props.prefixoDaPergunta(), dimensao, observacoes));
-        porPerfil.put(Perfil.GESTOR, cliente(props, props.chaveGestor(), props.prefixoDaPergunta(), dimensao, observacoes));
-        return new LiteLlmEmbeddings(cliente(props, props.chaveIngestao(), props.prefixoDoTrecho(), dimensao, observacoes), porPerfil);
+        porPerfil.put(Perfil.ANALISTA, cliente("embedding da pergunta", props, props.chaveAnalista(), props.prefixoDaPergunta(), dimensao, observacoes));
+        porPerfil.put(Perfil.GESTOR, cliente("embedding da pergunta", props, props.chaveGestor(), props.prefixoDaPergunta(), dimensao, observacoes));
+        var ingestao = cliente(
+                "embedding da ingestão", props, props.chaveIngestao(), props.prefixoDoTrecho(), dimensao, observacoes);
+        return new LiteLlmEmbeddings(ingestao, porPerfil);
     }
 
     /** Modelo do embedding da pergunta, com a chave do perfil. */
@@ -49,7 +51,8 @@ public final class LiteLlmEmbeddings {
         return ingestao;
     }
 
-    private static EmbeddingModel cliente(LiteLlmPropriedades props, String chave, String prefixo, int dimensao, ObservationRegistry observacoes) {
+    private static EmbeddingModel cliente(
+            String chamada, LiteLlmPropriedades props, String chave, String prefixo, int dimensao, ObservationRegistry observacoes) {
         var opcoes = OpenAiEmbeddingOptions.builder()
                 .baseUrl(props.urlDaApi())
                 .apiKey(chave)
@@ -57,17 +60,19 @@ public final class LiteLlmEmbeddings {
                 // Sem isto o SDK pede base64. O LiteLLM descarta o parâmetro para o Ollama (drop_params).
                 .encodingFormat(OpenAiEmbeddingOptions.EncodingFormat.FLOAT)
                 .build();
-        return new ComPrefixo(OpenAiEmbeddingModel.builder().options(opcoes).observationRegistry(observacoes).build(), prefixo, dimensao);
+        return new ComPrefixo(chamada, OpenAiEmbeddingModel.builder().options(opcoes).observationRegistry(observacoes).build(), prefixo, dimensao);
     }
 
     /** Põe o prefixo antes de cada texto e falha com uma mensagem que nomeia a variável quando o vetor não tem a dimensão da coluna. */
     static final class ComPrefixo implements EmbeddingModel {
 
+        private final String chamada;
         private final EmbeddingModel modelo;
         private final String prefixo;
         private final int dimensao;
 
-        ComPrefixo(EmbeddingModel modelo, String prefixo, int dimensao) {
+        ComPrefixo(String chamada, EmbeddingModel modelo, String prefixo, int dimensao) {
+            this.chamada = chamada;
             this.modelo = modelo;
             this.prefixo = prefixo;
             this.dimensao = dimensao;
@@ -75,8 +80,9 @@ public final class LiteLlmEmbeddings {
 
         @Override
         public EmbeddingResponse call(EmbeddingRequest request) {
-            EmbeddingResponse resposta = modelo.call(new EmbeddingRequest(
-                    request.getInstructions().stream().map(texto -> prefixo + texto).toList(), request.getOptions()));
+            var pedido = new EmbeddingRequest(
+                    request.getInstructions().stream().map(texto -> prefixo + texto).toList(), request.getOptions());
+            EmbeddingResponse resposta = LiteLlmFalhouException.traduzindo(chamada, () -> modelo.call(pedido));
             resposta.getResults().forEach(e -> conferir(e.getOutput()));
             return resposta;
         }

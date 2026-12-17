@@ -1,7 +1,7 @@
 # gateway-llm
 
 Antes de mudar algo, leia `docs/SPEC.md` (o quê e o roteiro por fases) e o índice
-`docs/adr/README.md`. Não reabra decisão registrada em ADR: proponha um ADR novo.
+`docs/adr/README.md`. O desenho do que existe e do que cada issue muda está em `docs/ARQUITETURA.md`. Não reabra decisão registrada em ADR: proponha um ADR novo.
 
 ## Ambiente local
 
@@ -68,6 +68,13 @@ Antes de mudar algo, leia `docs/SPEC.md` (o quê e o roteiro por fases) e o índ
 
 ## Regras
 
+- `docs/ARQUITETURA.md` acompanha o código, no mesmo PR. Atualize os desenhos e a tabela de issues quando a
+  mudança criar, remover ou religar serviço, banco, tabela, cache, fila, gateway, telemetria, logs ou um passo
+  do caminho da pergunta:
+  - O que foi entregue passa de plano (laranja, tracejado) para hoje (verde, linha cheia), e a issue sai da tabela.
+  - Issue nova que muda a arquitetura entra como plano, com o número dela, quando for criada.
+  - Desenhe só o que conferiu no código ou no compose. O que não existe aparece como plano ou como ausente.
+  - No fim, mostre ao usuário o que mudou no desenho, com o link do arquivo. Se nada mudou, diga isso no PR.
 - Segredo só no `.env` (gitignored). Variável nova vai no `.env.example` com `troque-me` e entra no
   serviço por interpolação `${VAR:?...}` no compose, só no serviço que precisa dela. Nunca use
   `env_file`.

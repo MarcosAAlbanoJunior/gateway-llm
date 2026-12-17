@@ -76,6 +76,7 @@ gateway-llm/
 │   └── docs/                # documentos de teste usados na avaliação
 ├── docs/
 │   ├── SPEC.md
+│   ├── ARQUITETURA.md       # desenhos: o que existe e o que cada issue muda
 │   ├── adr/                 # decisões de arquitetura
 │   └── research/            # pesquisas com fontes
 ├── .github/workflows/
@@ -90,16 +91,7 @@ Cada pasta em `apps/`, `services/` e `gateway/` é um módulo independente, com 
 
 ## 4. Arquitetura
 
-```
-                 [Keycloak] <──OIDC── [bff]
-                                        │
-[browser] ──HTTP/SSE (mesma origem)──> [bff] ──HTTP/SSE + JWT──> [ai-core] ──OpenAI API──> [LiteLLM] ──> Ollama / provedor
-                                                                    │
-                                                                    └──> PostgreSQL + pgvector
-                                                                    └──> Keycloak (JWKS)
-
-Todos os módulos ──OTLP──> [otel-collector] ──> Tempo (traces) / Prometheus (métricas) ──> Grafana
-```
+Os desenhos, com o que já existe e o que cada issue acrescenta, estão em [`ARQUITETURA.md`](ARQUITETURA.md).
 
 ### Responsabilidades
 

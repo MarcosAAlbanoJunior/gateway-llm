@@ -58,6 +58,12 @@ Antes de mudar algo, leia `docs/SPEC.md` (o quê e o roteiro por fases) e o índ
   `(set -a; . ../../.env; set +a; EVAL_SPLIT=dataset ./mvnw -q test -Dtest=AvaliacaoDasCitacoes)` conta as respostas
   sem citação, com citação inexistente e com o trecho certo na tela. `EVAL_SPLIT=dataset` usa o `eval/dataset.jsonl`;
   as outras partes, o `eval/answers.jsonl`. Rode ao mudar o `CHAT_MODEL`, as instruções do RAG ou a montagem do contexto.
+- Avaliação da pesquisa (ADR-0026): com o compose de pé, em `services/ai-core`,
+  `(set -a; . ../../.env; set +a; EVAL_SPLIT=tune ./mvnw -q test -Dtest='AvaliacaoDaPesquisa#itens')` conta os itens de
+  `eval/lists.jsonl` que saem na resposta e os que têm a fonte na tela. `#alcance` confere, com `eval/breadth.jsonl`,
+  se o modelo reconhece a pergunta ampla. Rode ao mudar o `CHAT_MODEL`, a busca, a divisão em trechos ou as instruções
+  de `LiteLlmAlcance`. Leia as respostas na saída de erro.
+- As avaliações que passam pelo fluxo inteiro montam o chat com a `Bancada`, de `src/test`, com os limites padrão.
 - Texto com acento que o código usa não vai em `.properties`, que o Spring Boot lê em ISO-8859-1. As instruções do
   RAG e a versão do prompt ficam em `services/ai-core/src/main/resources/prompt-rag.yml`.
 - Schema do banco `aicore`: migrações do Flyway em `services/ai-core/src/main/resources/db/migration`

@@ -15,6 +15,7 @@ interface Troca {
   /** Trechos de documento que a resposta citou, do evento final. */
   fontes?: Fonte[];
   origem?: Origem;
+  incompleta?: boolean;
   /** O que o ai-core tirou da conversa para entender a pergunta. */
   assunto?: string | null;
 }
@@ -92,6 +93,7 @@ export default function App({ navegar = (url) => window.location.assign(url) }: 
         estado: 'pronta',
         fontes: final.sources,
         origem: final.origin,
+        incompleta: final.incomplete,
         assunto: final.subject,
       }));
     } catch (erro) {
@@ -164,6 +166,9 @@ export default function App({ navegar = (url) => window.location.assign(url) }: 
                 {t.assunto && <p className="assunto">Entendi que é sobre: {t.assunto}</p>}
                 {t.resposta && <p className="balao balao-resposta">{t.resposta}</p>}
                 {t.origem === 'documents' && <p className="origem">Com base nos documentos</p>}
+                {t.incompleta && (
+                  <p className="origem">O documento é longo e não foi lido inteiro: a resposta pode estar incompleta.</p>
+                )}
                 {t.fontes && t.fontes.length > 0 && <Fontes fontes={t.fontes} />}
                 {t.origem === 'general' && <p className="origem">Conhecimento geral, não é regra da empresa.</p>}
                 {t.origem === 'not_found' && <p className="origem">Não encontrei isso nos documentos. Confirme com o RH.</p>}

@@ -3,7 +3,7 @@
 gateway:
   rag:
     # Mudou as instruções ou a montagem do contexto? Suba a versão: ela vai no promptVersion.
-    versao-do-prompt: rag-v4
+    versao-do-prompt: rag-v5
     # Com contexto, na pergunta na negativa (ADR-0024).
     instrucoes: >-
       Você é um assistente interno. Responda em português, de forma direta e curta,

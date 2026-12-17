@@ -6,11 +6,14 @@ import dev.gatewayllm.aicore.domain.Fonte;
 import dev.gatewayllm.aicore.domain.GrupoDeAcesso;
 import dev.gatewayllm.aicore.domain.Perfil;
 import dev.gatewayllm.aicore.domain.Solicitante;
+import java.time.Duration;
+import java.time.InstantSource;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 
 class ConversarTest {
@@ -56,24 +59,31 @@ class ConversarTest {
         String perguntaRecebida;
         Set<GrupoDeAcesso> gruposRecebidos;
         int topKRecebido;
+        /** O que a busca dentro de um documento devolve; sem isto, só os achados dele. */
+        List<Fonte> documentoInteiro;
 
         BuscaFake(Fonte... fontes) {
             this.fontes = List.of(fontes);
         }
 
         @Override
-        public List<Fonte> buscar(Perfil perfil, String pergunta, Set<GrupoDeAcesso> grupos, int topK) {
+        public List<Fonte> buscar(Perfil perfil, String pergunta, Set<GrupoDeAcesso> grupos, Optional<String> documento, int limite) {
+            if (documento.isPresent()) {
+                return documentoInteiro != null ? documentoInteiro
+                        : fontes.stream().filter(f -> f.idDoDocumento().equals(documento.get())).toList();
+            }
             perfilRecebido = perfil;
             perguntaRecebida = pergunta;
             gruposRecebidos = grupos;
-            topKRecebido = topK;
+            topKRecebido = limite;
             return fontes;
         }
     }
 
     static final double SCORE_MINIMO = 0.6;
     static final ParametrosDoRag PARAMETROS =
-            new ParametrosDoRag(4, SCORE_MINIMO, "rag-v1", "Responda só com base no contexto.", "Converse.", "Use o sinal.", "Explique.");
+            new ParametrosDoRag(4, SCORE_MINIMO, "rag-v1", "Responda só com base no contexto.", "Converse.", "Use o sinal.", "Explique.",
+                    new LimitesDaPesquisa(2, 12, Duration.ofSeconds(30)));
     static final Fonte BONUS = new Fonte("doc-1", "Bônus 2027", 0, 0.91, "Meta de bônus da diretoria em 2027: 12%.");
     static final Fonte PIX = new Fonte("doc-2", "PIX", 3, 0.74, "Limite noturno do PIX: R$ 1.000.");
 
@@ -109,7 +119,7 @@ class ConversarTest {
 
     static Conversar conversar(
             ModeloDeChat modelo, BuscaDeTrechos busca, AssuntoDaPergunta assunto, ClassificadorDePergunta classificador) {
-        return new Conversar(modelo, busca, assunto, classificador, PARAMETROS);
+        return new Conversar(modelo, busca, assunto, classificador, (perfil, pergunta) -> false, PARAMETROS, InstantSource.system());
     }
 
     /** Classificador fake: devolve o tipo configurado e registra o que recebeu. */
@@ -160,6 +170,82 @@ class ConversarTest {
 
         assertThat(recebidos).containsExactly("O RH confirma.");
         assertThat(resultado.origem()).isEqualTo(OrigemDaResposta.NAO_ENCONTRADA);
+    }
+
+    static final Fonte BONUS_2 = new Fonte("doc-1", "Bônus 2027", 1, 0.2, "O bônus é pago em março.");
+
+    private static ResultadoDaConversa pesquisar(ModeloFake modelo, BuscaFake busca, AlcanceDaPergunta alcance, List<String> recebidos) {
+        return new Conversar(modelo, busca, new AssuntoFake(null), new ClassificadorFake(TipoDaPergunta.EMPRESA), alcance,
+                PARAMETROS, InstantSource.system())
+                .executar(new Solicitante("s", Perfil.GESTOR), List.of(), "fala do bônus", recebidos::add);
+    }
+
+    @Test
+    void naPerguntaAmplaDeveResponderComODocumentoInteiro() {
+        var modelo = new ModeloFake("12% [1], em março [2].");
+        var busca = new BuscaFake(BONUS);
+        busca.documentoInteiro = List.of(BONUS, BONUS_2);
+
+        var resultado = pesquisar(modelo, busca, (perfil, pergunta) -> true, new ArrayList<>());
+
+        assertThat(modelo.chamadas).isEqualTo(1);
+        assertThat(modelo.perguntaRecebida).contains("em março");
+        assertThat(modelo.instrucoesRecebidas).isEqualTo("Use o sinal.");
+        assertThat(resultado.fontes()).containsExactly(BONUS, BONUS_2);
+        assertThat(resultado.recuperados()).containsExactly(BONUS, BONUS_2);
+        assertThat(resultado.incompleta()).isFalse();
+    }
+
+    @Test
+    void naPerguntaAmplaDeveDizerQuandoODocumentoNaoCoube() {
+        var busca = new BuscaFake(BONUS);
+        busca.documentoInteiro = IntStream.range(0, 13).mapToObj(i -> new Fonte("doc-1", "Bônus 2027", i, 0.5, "t" + i)).toList();
+
+        assertThat(pesquisar(new ModeloFake("ok [1]"), busca, (perfil, pergunta) -> true, new ArrayList<>()).incompleta()).isTrue();
+    }
+
+    @Test
+    void deveLerODocumentoInteiroAntesDeDizerQueNaoEncontrou() {
+        var modelo = new ModeloFake("SEM_RESPOSTA").depois("Em março [2].");
+        var busca = new BuscaFake(BONUS);
+        busca.documentoInteiro = List.of(BONUS, BONUS_2);
+        var recebidos = new ArrayList<String>();
+
+        var resultado = pesquisar(modelo, busca, (perfil, pergunta) -> false, recebidos);
+
+        assertThat(String.join("", recebidos)).isEqualTo("Em março [1].");
+        assertThat(resultado.fontes()).containsExactly(BONUS_2);
+        assertThat(resultado.origem()).isEqualTo(OrigemDaResposta.DOCUMENTOS);
+    }
+
+    @Test
+    void naPerguntaAmplaDeveTentarSoComOsTrechosAchadosAntesDeDesistir() {
+        var modelo = new ModeloFake("SEM_RESPOSTA").depois("12% [1].");
+        var busca = new BuscaFake(BONUS);
+        busca.documentoInteiro = List.of(BONUS, BONUS_2);
+
+        assertThat(pesquisar(modelo, busca, (perfil, pergunta) -> true, new ArrayList<>()).fontes()).containsExactly(BONUS);
+        assertThat(modelo.perguntaRecebida).doesNotContain("em março");
+    }
+
+    @Test
+    void deveDizerQueODocumentoFoiCortadoTambemQuandoNaoEncontra() {
+        var busca = new BuscaFake(BONUS);
+        busca.documentoInteiro = IntStream.range(0, 13).mapToObj(i -> new Fonte("doc-1", "Bônus 2027", i, 0.5, "t" + i)).toList();
+
+        var resultado = pesquisar(new ModeloFake("SEM_RESPOSTA"), busca, (perfil, pergunta) -> true, new ArrayList<>());
+
+        assertThat(resultado.origem()).isEqualTo(OrigemDaResposta.NAO_ENCONTRADA);
+        assertThat(resultado.incompleta()).isTrue();
+    }
+
+    @Test
+    void semSaberOAlcanceDeveResponderComOsTrechosAchados() {
+        AlcanceDaPergunta falha = (perfil, pergunta) -> {
+            throw new IllegalStateException("LiteLLM fora do ar");
+        };
+
+        assertThat(pesquisar(new ModeloFake("ok [1]"), new BuscaFake(BONUS), falha, new ArrayList<>()).fontes()).containsExactly(BONUS);
     }
 
     @Test
@@ -495,7 +581,7 @@ class ConversarTest {
         assertThat(modelo.instrucoesRecebidas).isEqualTo("Explique.");
         assertThat(modelo.perguntaRecebida).isEqualTo("Pergunta: oi");
         assertThat(recebidos).containsExactly("O RH confirma.");
-        assertThat(resultado).isEqualTo(new ResultadoDaConversa("modelo-x", "rag-v1", new Uso(12, 3), List.of(), List.of(), false, false, Optional.empty(), OrigemDaResposta.NAO_ENCONTRADA));
+        assertThat(resultado).isEqualTo(new ResultadoDaConversa("modelo-x", "rag-v1", new Uso(12, 3), List.of(), List.of(), false, false, false, Optional.empty(), OrigemDaResposta.NAO_ENCONTRADA));
     }
 
     @Test

@@ -12,6 +12,8 @@ export interface EventoFinal {
   sources: Fonte[];
   answeredWithoutModel: boolean;
   servedFromCache: boolean;
+  /** Um limite da pesquisa impediu de ler inteiro o documento de que a resposta precisava (ADR-0026). */
+  incomplete: boolean;
   /** Assunto da conversa posto na pergunta para entendê-la; nulo se ela foi usada como veio (ADR-0021). */
   subject: string | null;
   origin: Origem;
@@ -79,6 +81,7 @@ export function decodificarEventoFinal(dados: string): EventoFinal {
   });
   campo(e, 'answeredWithoutModel', 'boolean');
   campo(e, 'servedFromCache', 'boolean');
+  campo(e, 'incomplete', 'boolean');
   if (e.subject !== null) campo(e, 'subject', 'string');
   if (!ORIGENS.some((o) => o === e.origin)) {
     throw new Error(`evento final inválido: origin deveria ser ${ORIGENS.join(', ')}`);

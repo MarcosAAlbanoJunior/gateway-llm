@@ -11,7 +11,7 @@ afterEach(() => {
 
 const FINAL = `event:final\ndata:${JSON.stringify({
   traceId: 'a'.repeat(32), model: 'chat', promptVersion: 'rag-v1', usage: { inputTokens: 1, outputTokens: 2 },
-  sources: [], answeredWithoutModel: false, servedFromCache: false, subject: null, origin: 'conversation',
+  sources: [], answeredWithoutModel: false, servedFromCache: false, incomplete: false, subject: null, origin: 'conversation',
 })}\n\n`;
 
 /** Resposta SSE cujos pedaços só saem quando o teste chama liberar(). */
@@ -58,7 +58,7 @@ function perguntar(texto: string) {
 function finalCom(fontes: unknown[]) {
   return `event:final\ndata:${JSON.stringify({
     traceId: 'a'.repeat(32), model: 'chat', promptVersion: 'rag-v1', usage: { inputTokens: 1, outputTokens: 2 },
-    sources: fontes, answeredWithoutModel: false, servedFromCache: false, subject: null, origin: 'documents',
+    sources: fontes, answeredWithoutModel: false, servedFromCache: false, incomplete: false, subject: null, origin: 'documents',
   })}\n\n`;
 }
 
@@ -87,6 +87,20 @@ describe('tela de chat', () => {
     expect(within(primeira!).getByText('Meta de bônus 2027: 12%.')).toBeDefined();
     expect(within(segunda!).getByText('trecho 3')).toBeDefined();
     expect(within(segunda!).getByText('0.50')).toBeDefined();
+  });
+
+  it('avisa quando a resposta pode estar incompleta', async () => {
+    const sse = respostaControlada();
+    fetchFalso(sse.resposta);
+    await renderizar();
+
+    perguntar('quais as regras?');
+    sse.liberar('event:delta\ndata:{"text":"São três [1]."}\n\n');
+    sse.liberar(finalCom([{ documentId: 'd1', title: 'Normas', chunkIndex: 0, score: 0.9, excerpt: 'Regra.' }])
+      .replace('"incomplete":false', '"incomplete":true'));
+    sse.fechar();
+
+    expect(await screen.findByText(/pode estar incompleta/)).toBeDefined();
   });
 
   it('o excerto começa recolhido e expande ao clicar', async () => {
@@ -121,7 +135,7 @@ describe('tela de chat', () => {
     sse.liberar('event:delta\ndata:{"text":"É um valor pago por resultado."}\n\n');
     sse.liberar(`event:final\ndata:${JSON.stringify({
       traceId: 'a'.repeat(32), model: '', promptVersion: 'rag-v1', usage: { inputTokens: 0, outputTokens: 0 },
-      sources: [], answeredWithoutModel: true, servedFromCache: false, subject: null, origin: 'not_found',
+      sources: [], answeredWithoutModel: true, servedFromCache: false, incomplete: false, subject: null, origin: 'not_found',
     })}\n\n`);
     sse.fechar();
 

@@ -1,5 +1,6 @@
 package dev.gatewayllm.aicore.config;
 
+import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
@@ -14,6 +15,9 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param instrucoes prompt de sistema com contexto
  * @param instrucoesComSinal prompt de sistema com contexto, que pede um sinal quando ele não responde (ADR-0024)
  * @param instrucoesSemBase prompt de sistema da pergunta que os documentos não respondem (ADR-0024)
+ * @param buscasPorPergunta quantas buscas uma pergunta faz no máximo, de {@code RAG_MAX_SEARCHES} (ADR-0026)
+ * @param trechosPorPergunta quantos trechos cabem no contexto, de {@code RAG_MAX_CHUNKS} (ADR-0026)
+ * @param tempoDePesquisa depois dele não começa busca nova, de {@code RAG_SEARCH_TIME_LIMIT} (ADR-0026)
  * @param instrucoesGerais prompt de sistema da conversa e das perguntas gerais (ADR-0023)
  */
 @ConfigurationProperties("gateway.rag")
@@ -27,4 +31,7 @@ record RagPropriedades(
         String instrucoes,
         String instrucoesGerais,
         String instrucoesComSinal,
-        String instrucoesSemBase) {}
+        String instrucoesSemBase,
+        int buscasPorPergunta,
+        int trechosPorPergunta,
+        Duration tempoDePesquisa) {}

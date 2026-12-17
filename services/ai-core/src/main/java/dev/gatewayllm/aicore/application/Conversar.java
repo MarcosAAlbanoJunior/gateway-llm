@@ -5,10 +5,13 @@ import dev.gatewayllm.aicore.domain.Fonte;
 import dev.gatewayllm.aicore.domain.MascaradorDePii;
 import dev.gatewayllm.aicore.domain.Perfil;
 import dev.gatewayllm.aicore.domain.Solicitante;
+import java.time.Instant;
+import java.time.InstantSource;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
@@ -17,6 +20,9 @@ import java.util.regex.Pattern;
  * permitem e responde com os que passam do score mínimo como contexto, devolvendo os citados. Sem
  * trecho que responda, o tipo da pergunta decide (ADR-0023): a geral e a conversa o modelo responde com o que
  * sabe; a da empresa recebe uma explicação em termos gerais, conferida antes de sair (ADR-0024).
+ *
+ * <p>Quando a pergunta é ampla, ou os trechos achados não respondem, lê inteiro o documento em que eles estão antes
+ * de responder ou de desistir (ADR-0026).
  *
  * <p>Numa conversa em andamento, acha antes o assunto que falta na pergunta. Ele vai na frente dela na
  * busca e numa linha própria para o modelo que responde. As palavras do usuário não mudam (ADR-0021).
@@ -33,24 +39,31 @@ public final class Conversar {
     private final BuscaDeTrechos busca;
     private final AssuntoDaPergunta assuntoDaPergunta;
     private final ClassificadorDePergunta classificador;
+    private final AlcanceDaPergunta alcance;
     private final ParametrosDoRag parametros;
+    private final InstantSource relogio;
 
     public Conversar(
             ModeloDeChat modelo,
             BuscaDeTrechos busca,
             AssuntoDaPergunta assuntoDaPergunta,
             ClassificadorDePergunta classificador,
-            ParametrosDoRag parametros) {
+            AlcanceDaPergunta alcance,
+            ParametrosDoRag parametros,
+            InstantSource relogio) {
         this.modelo = Objects.requireNonNull(modelo);
         this.busca = Objects.requireNonNull(busca);
         this.assuntoDaPergunta = Objects.requireNonNull(assuntoDaPergunta);
         this.classificador = Objects.requireNonNull(classificador);
+        this.alcance = Objects.requireNonNull(alcance);
+        this.relogio = Objects.requireNonNull(relogio);
         this.parametros = Objects.requireNonNull(parametros);
     }
 
     /** @param anteriores trocas da conversa, da mais antiga à mais recente; vazia na primeira pergunta */
     public ResultadoDaConversa executar(
             Solicitante solicitante, List<Troca> anteriores, String pergunta, Consumer<String> aoReceberTrecho) {
+        Instant inicio = relogio.instant();
         // Só texto mascarado segue adiante (ADR-0015). A numeração é uma só: dois CPFs não viram o mesmo marcador.
         var textos = new ArrayList<String>();
         textos.add(pergunta);
@@ -64,30 +77,48 @@ public final class Conversar {
         var perfil = solicitante.perfil();
         Optional<String> assunto = assuntoQueFalta(perfil, conversa, mascarada);
         String buscada = assunto.map(a -> a + ": " + mascarada).orElse(mascarada);
-        List<Fonte> recuperados = busca.buscar(perfil, buscada, perfil.gruposDeAcesso(), parametros.topK());
-        List<Fonte> contexto = recuperados.stream().filter(f -> f.score() >= parametros.scoreMinimo()).toList();
-        if (!contexto.isEmpty()) {
-            var citacoes = new FiltroDeCitacoes(aoReceberTrecho, contexto);
-            Optional<RespostaDoModelo> resposta =
-                    pelosDocumentos(perfil, mascarada, comContexto(contexto, assunto, mascarada), citacoes);
-            List<Fonte> citadas = resposta.isPresent() ? citacoes.citadas() : List.of();
-            if (!citadas.isEmpty()) {
-                return new ResultadoDaConversa(
-                        resposta.get().modelo(), parametros.versaoDoPrompt(), resposta.get().uso(), citadas, recuperados,
-                        false, false, assunto, OrigemDaResposta.DOCUMENTOS);
+        var pesquisa = new Pesquisa(busca, perfil, buscada, parametros, inicio, relogio);
+        List<Fonte> achados = pesquisa.primeira();
+        boolean ampla = !achados.isEmpty() && ampla(perfil, mascarada);
+        List<Fonte> contexto = ampla ? pesquisa.ampliada(achados) : achados;
+        var resultado = pelosDocumentos(perfil, mascarada, assunto, contexto, pesquisa, ampla, aoReceberTrecho);
+        if (resultado.isEmpty() && !achados.isEmpty()) {
+            // A outra forma, antes de desistir: às vezes o modelo se perde no documento inteiro, e às vezes faltou trecho.
+            List<Fonte> outro = ampla ? achados : pesquisa.ampliada(achados);
+            if (!Set.copyOf(outro).equals(Set.copyOf(contexto))) {
+                resultado = pelosDocumentos(perfil, mascarada, assunto, outro, pesquisa, ampla, aoReceberTrecho);
             }
         }
-        return semResposta(perfil, conversa, mascarada, buscada, recuperados, assunto, aoReceberTrecho);
+        return resultado.orElseGet(() -> semResposta(
+                perfil, conversa, mascarada, buscada, pesquisa.recuperados(), ampla && pesquisa.cortada(), assunto, aoReceberTrecho));
+    }
+
+    private boolean ampla(Perfil perfil, String pergunta) {
+        try {
+            return alcance.ampla(perfil, pergunta);
+        } catch (RuntimeException e) {
+            // Sem saber, os trechos achados ainda respondem à maioria. O erro já foi registrado por quem chamou o modelo.
+            return false;
+        }
     }
 
     /** Vazio quando os trechos não respondem à pergunta; nesse caso, nada foi entregue (ADR-0024). */
-    private Optional<RespostaDoModelo> pelosDocumentos(
-            Perfil perfil, String pergunta, String mensagem, Consumer<String> aoReceberTrecho) {
+    private Optional<ResultadoDaConversa> pelosDocumentos(
+            Perfil perfil, String pergunta, Optional<String> assunto, List<Fonte> contexto, Pesquisa pesquisa,
+            boolean ampla, Consumer<String> aoReceberTrecho) {
+        if (contexto.isEmpty()) {
+            return Optional.empty();
+        }
         boolean naNegativa = NA_NEGATIVA.matcher(pergunta).find();
-        var filtro = new FiltroDoSinal(aoReceberTrecho, naNegativa);
+        var citacoes = new FiltroDeCitacoes(aoReceberTrecho, contexto, ampla);
+        var filtro = new FiltroDoSinal(citacoes, naNegativa);
         RespostaDoModelo resposta = modelo.responder(
-                perfil, naNegativa ? parametros.instrucoes() : parametros.instrucoesComSinal(), mensagem, filtro);
-        return filtro.respondeu() ? Optional.of(resposta) : Optional.empty();
+                perfil, naNegativa ? parametros.instrucoes() : parametros.instrucoesComSinal(),
+                comContexto(contexto, assunto, pergunta), filtro);
+        List<Fonte> citadas = filtro.respondeu() ? citacoes.citadas() : List.of();
+        return citadas.isEmpty() ? Optional.empty() : Optional.of(new ResultadoDaConversa(
+                resposta.modelo(), parametros.versaoDoPrompt(), resposta.uso(), citadas, pesquisa.recuperados(), false, false,
+                ampla && pesquisa.cortada(), assunto, OrigemDaResposta.DOCUMENTOS));
     }
 
     private ResultadoDaConversa semResposta(
@@ -96,22 +127,24 @@ public final class Conversar {
             String pergunta,
             String perguntaComAssunto,
             List<Fonte> recuperados,
+            boolean incompleta,
             Optional<String> assunto,
             Consumer<String> aoReceberTrecho) {
         TipoDaPergunta tipo = tipoDe(perfil, perguntaComAssunto);
         if (tipo == TipoDaPergunta.EMPRESA) {
-            return semBase(perfil, pergunta, recuperados, assunto, aoReceberTrecho);
+            return semBase(perfil, pergunta, recuperados, incompleta, assunto, aoReceberTrecho);
         }
         RespostaDoModelo resposta =
                 modelo.responder(perfil, parametros.instrucoesGerais(), comConversa(conversa, pergunta), aoReceberTrecho);
         return new ResultadoDaConversa(
-                resposta.modelo(), parametros.versaoDoPrompt(), resposta.uso(), List.of(), recuperados, false, false, assunto,
+                resposta.modelo(), parametros.versaoDoPrompt(), resposta.uso(), List.of(), recuperados, false, false, false, assunto,
                 tipo == TipoDaPergunta.GERAL ? OrigemDaResposta.GERAL : OrigemDaResposta.CONVERSA);
     }
 
     /** Confere a explicação inteira antes de entregar: não pode trazer dado da memória do modelo nem regra da empresa (ADR-0024). */
     private ResultadoDaConversa semBase(
-            Perfil perfil, String pergunta, List<Fonte> recuperados, Optional<String> assunto, Consumer<String> aoReceberTrecho) {
+            Perfil perfil, String pergunta, List<Fonte> recuperados, boolean incompleta, Optional<String> assunto,
+            Consumer<String> aoReceberTrecho) {
         var texto = new StringBuilder();
         try {
             RespostaDoModelo resposta =
@@ -119,7 +152,7 @@ public final class Conversar {
             if (ExplicacaoSemBase.podeSair(texto.toString(), assunto.map(a -> pergunta + "\n" + a).orElse(pergunta))) {
                 aoReceberTrecho.accept(texto.toString());
                 return new ResultadoDaConversa(
-                        resposta.modelo(), parametros.versaoDoPrompt(), resposta.uso(), List.of(), recuperados, false, false, assunto,
+                        resposta.modelo(), parametros.versaoDoPrompt(), resposta.uso(), List.of(), recuperados, false, false, incompleta, assunto,
                         OrigemDaResposta.NAO_ENCONTRADA);
             }
         } catch (RuntimeException e) {
@@ -128,7 +161,7 @@ public final class Conversar {
         aoReceberTrecho.accept(NAO_ENCONTREI);
         // O texto fixo não é de nenhum modelo: model vazio e uso zerado.
         return new ResultadoDaConversa(
-                "", parametros.versaoDoPrompt(), new Uso(0, 0), List.of(), recuperados, true, false, assunto, OrigemDaResposta.NAO_ENCONTRADA);
+                "", parametros.versaoDoPrompt(), new Uso(0, 0), List.of(), recuperados, true, false, incompleta, assunto, OrigemDaResposta.NAO_ENCONTRADA);
     }
 
     private TipoDaPergunta tipoDe(Perfil perfil, String pergunta) {

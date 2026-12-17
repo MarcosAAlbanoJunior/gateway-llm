@@ -15,11 +15,12 @@ describe('evento final do POST /chat (§5.3)', () => {
     expect(decodificarEventoFinal(contrato)).toEqual({
       traceId: '4bf92f3577b34da6a3ce929d0e0e4736',
       model: '',
-      promptVersion: 'rag-v4',
+      promptVersion: 'rag-v5',
       usage: { inputTokens: 0, outputTokens: 0 },
       sources: [],
       answeredWithoutModel: true,
       servedFromCache: false,
+      incomplete: false,
       subject: null,
       origin: 'not_found',
     });
@@ -29,7 +30,7 @@ describe('evento final do POST /chat (§5.3)', () => {
     expect(decodificarEventoFinal(contratoComFontes)).toEqual({
       traceId: '4bf92f3577b34da6a3ce929d0e0e4736',
       model: 'chat',
-      promptVersion: 'rag-v4',
+      promptVersion: 'rag-v5',
       usage: { inputTokens: 12, outputTokens: 3 },
       sources: [{
         documentId: 'doc-123',
@@ -40,6 +41,7 @@ describe('evento final do POST /chat (§5.3)', () => {
       }],
       answeredWithoutModel: false,
       servedFromCache: false,
+      incomplete: false,
       subject: null,
       origin: 'documents',
     });

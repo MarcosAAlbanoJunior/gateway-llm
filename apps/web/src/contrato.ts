@@ -11,7 +11,19 @@ export interface EventoFinal {
   sources: Fonte[];
   answeredWithoutModel: boolean;
   servedFromCache: boolean;
+  /** Assunto da conversa posto na pergunta para entendê-la; nulo se ela foi usada como veio (ADR-0020). */
+  subject: string | null;
 }
+
+/** Troca anterior da conversa, no pedido do POST /chat. */
+export interface TrocaAnterior {
+  question: string;
+  answer: string;
+}
+
+/** Limites da conversa no pedido; o ai-core recusa o que passa deles (ChatController). */
+export const MAXIMO_DE_TROCAS = 3;
+export const MAXIMO_POR_TEXTO = 500;
 
 /** Trecho de documento usado na resposta. */
 export interface Fonte {
@@ -57,5 +69,6 @@ export function decodificarEventoFinal(dados: string): EventoFinal {
   });
   campo(e, 'answeredWithoutModel', 'boolean');
   campo(e, 'servedFromCache', 'boolean');
+  if (e.subject !== null) campo(e, 'subject', 'string');
   return e as unknown as EventoFinal;
 }

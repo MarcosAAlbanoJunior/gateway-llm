@@ -2,9 +2,11 @@ package dev.gatewayllm.aicore.adapter.in.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.gatewayllm.aicore.application.AssuntoDaPergunta;
 import dev.gatewayllm.aicore.application.BuscaDeTrechos;
 import dev.gatewayllm.aicore.application.ModeloDeChat;
 import dev.gatewayllm.aicore.application.RespostaDoModelo;
+import dev.gatewayllm.aicore.application.Troca;
 import dev.gatewayllm.aicore.application.Uso;
 import dev.gatewayllm.aicore.domain.Fonte;
 import dev.gatewayllm.aicore.domain.Perfil;
@@ -15,14 +17,19 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.micrometer.tracing.test.autoconfigure.AutoConfigureTracing;
 import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
@@ -37,6 +44,7 @@ import tools.jackson.databind.node.ObjectNode;
  */
 @ServidorDeTeste
 @AutoConfigureTracing
+@ExtendWith(OutputCaptureExtension.class)
 class ChatHttpTest {
 
     static final TokensDeTeste TOKENS = new TokensDeTeste();
@@ -67,6 +75,9 @@ class ChatHttpTest {
     /** Pergunta que a busca dublê responde com uma fonte; as outras não acham nada. */
     static final String PERGUNTA_COM_FONTE = "qual o limite do PIX noturno?";
 
+    static final String ASSUNTO = "limite do PIX noturno";
+    static final List<List<Troca>> CONVERSAS_RECEBIDAS = new CopyOnWriteArrayList<>();
+
     static final Fonte FONTE_PIX = new Fonte(
             "doc-123", "Política de limites PIX", 4, 0.87, "O limite diário no período noturno é de R$ 1.000,00.");
 
@@ -76,7 +87,17 @@ class ChatHttpTest {
         @Bean
         @Primary
         BuscaDeTrechos buscaDuble() {
-            return (perfil, pergunta, grupos, topK) -> pergunta.equals(PERGUNTA_COM_FONTE) ? List.of(FONTE_PIX) : List.of();
+            return (perfil, pergunta, grupos, topK) ->
+                    pergunta.equals(PERGUNTA_COM_FONTE) || pergunta.startsWith(ASSUNTO + ": ") ? List.of(FONTE_PIX) : List.of();
+        }
+
+        @Bean
+        @Primary
+        AssuntoDaPergunta assuntoDuble() {
+            return (perfil, anteriores, pergunta) -> {
+                CONVERSAS_RECEBIDAS.add(anteriores);
+                return Optional.of(ASSUNTO);
+            };
         }
     }
 
@@ -91,7 +112,11 @@ class ChatHttpTest {
     }
 
     HttpResponse<String> postarChat(String token, String pergunta) throws IOException, InterruptedException {
-        String corpo = JsonMapper.shared().writeValueAsString(Map.of("question", pergunta));
+        return postarChat(token, Map.of("question", pergunta));
+    }
+
+    HttpResponse<String> postarChat(String token, Map<String, ?> pedido) throws IOException, InterruptedException {
+        String corpo = JsonMapper.shared().writeValueAsString(pedido);
         var req = HttpRequest.newBuilder(URI.create("http://localhost:" + porta + "/chat"))
                 .header("Content-Type", "application/json")
                 .header("Accept", "text/event-stream")
@@ -141,8 +166,58 @@ class ChatHttpTest {
         conferirContrato(PERGUNTA_COM_FONTE, "/contrato/evento-final-com-fontes.json");
     }
 
+    @Test
+    void deveReceberAConversaETerminarComOAssuntoNoEventoFinalDoContrato() throws Exception {
+        conferirContrato(
+                Map.of("question", "e qual é ele?", "history", List.of(troca("Tem limite de PIX?", "Sim [1]."))),
+                "/contrato/evento-final-continuacao.json");
+
+        assertThat(CONVERSAS_RECEBIDAS.getLast()).containsExactly(new Troca("Tem limite de PIX?", "Sim [1]."));
+    }
+
+    static Map<String, String> troca(String pergunta, String resposta) {
+        return Map.of("question", pergunta, "answer", resposta);
+    }
+
+    @Test
+    void deveAceitarAConversaNoLimiteERecusarCom400OQuePassaDele() throws Exception {
+        String token = TOKENS.comPapeis("analista");
+        var noLimite = troca("p".repeat(500), "r".repeat(500));
+
+        assertThat(postarChat(token, conversaCom(noLimite, noLimite, noLimite)).statusCode()).isEqualTo(200);
+        int antes = CONVERSAS_RECEBIDAS.size();
+        assertThat(postarChat(token, conversaCom(noLimite, noLimite, noLimite, noLimite)).statusCode()).isEqualTo(400);
+        assertThat(postarChat(token, conversaCom(troca("p".repeat(501), "r"))).statusCode()).isEqualTo(400);
+        assertThat(postarChat(token, conversaCom(troca("p", "r".repeat(501)))).statusCode()).isEqualTo(400);
+        assertThat(postarChat(token, conversaCom(Map.of("question", "sem resposta"))).statusCode()).isEqualTo(400);
+        assertThat(postarChat(token, Map.of("question", "oi?", "history", Collections.singletonList(null))).statusCode())
+                .isEqualTo(400);
+        assertThat(CONVERSAS_RECEBIDAS).hasSize(antes);
+    }
+
+    /** O log padrão do Spring para um pedido inválido repete o valor recusado, ainda sem mascaramento. */
+    @Test
+    void oPedidoRecusadoNaoDeveIrParaOLog(CapturedOutput log) throws Exception {
+        String longo = "segredo-da-conversa".repeat(30);
+
+        var resposta = postarChat(TOKENS.comPapeis("analista"), conversaCom(troca(longo, "r")));
+
+        assertThat(resposta.statusCode()).isEqualTo(400);
+        assertThat(resposta.body()).isEqualTo("{\"error\":\"pedido_invalido\"}");
+        assertThat(log.getAll()).doesNotContain("segredo-da-conversa");
+    }
+
+    @SafeVarargs
+    static Map<String, ?> conversaCom(Map<String, String>... trocas) {
+        return Map.of("question", "e qual é ele?", "history", List.of(trocas));
+    }
+
     private void conferirContrato(String pergunta, String arquivoDoContrato) throws Exception {
-        var resposta = postarChat(TOKENS.comPapeis("analista"), pergunta);
+        conferirContrato(Map.of("question", pergunta), arquivoDoContrato);
+    }
+
+    private void conferirContrato(Map<String, ?> pedido, String arquivoDoContrato) throws Exception {
+        var resposta = postarChat(TOKENS.comPapeis("analista"), pedido);
         var finais = EventosSse.ler(resposta.body()).stream().filter(e -> e.nome().equals("final")).toList();
         assertThat(finais).hasSize(1);
 

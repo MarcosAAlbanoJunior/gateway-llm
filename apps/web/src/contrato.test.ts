@@ -20,6 +20,7 @@ describe('evento final do POST /chat (§5.3)', () => {
       sources: [],
       answeredWithoutModel: true,
       servedFromCache: false,
+      subject: null,
     });
   });
 
@@ -38,7 +39,16 @@ describe('evento final do POST /chat (§5.3)', () => {
       }],
       answeredWithoutModel: false,
       servedFromCache: false,
+      subject: null,
     });
+  });
+
+  it('decodifica o assunto de uma pergunta de continuação', () => {
+    expect(decodificarEventoFinal(lerContrato('evento-final-continuacao.json')).subject).toBe('limite do PIX noturno');
+  });
+
+  it('recusa um assunto que não é texto nem nulo', () => {
+    expect(() => decodificarEventoFinal(JSON.stringify({ ...JSON.parse(contrato), subject: 1 }))).toThrow(/subject/);
   });
 
   it('decodifica fontes no formato da §5.3', () => {

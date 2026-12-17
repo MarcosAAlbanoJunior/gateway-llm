@@ -133,7 +133,7 @@ export async function construirApp(opcoes: OpcoesDoApp): Promise<FastifyInstance
     return { nome: req.tokens!.usuario.nome, perfil: profile, grupos: groups };
   });
 
-  app.post<{ Body: { question?: unknown } }>('/api/chat', async (req, reply) => {
+  app.post<{ Body: { question?: unknown; history?: unknown } }>('/api/chat', async (req, reply) => {
     const tokens = req.tokens!;
     const resposta = await fetch(new URL('/chat', opcoes.aiCoreUrl), {
       method: 'POST',
@@ -143,7 +143,8 @@ export async function construirApp(opcoes: OpcoesDoApp): Promise<FastifyInstance
         accept: 'text/event-stream',
         ...cabecalhoDoTrace(req),
       },
-      body: JSON.stringify({ question: req.body?.question }),
+      // Quem confere os limites da conversa é o ai-core (§5.3).
+      body: JSON.stringify({ question: req.body?.question, history: req.body?.history }),
     });
     reply.code(resposta.status);
     reply.header('content-type', resposta.headers.get('content-type') ?? 'application/octet-stream');

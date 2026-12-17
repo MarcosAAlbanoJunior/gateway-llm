@@ -54,12 +54,16 @@ public final class LiteLlmModeloDeChat implements ModeloDeChat {
     }
 
     private static ChatModel cliente(LiteLlmPropriedades props, String chave, ObservationRegistry observacoes) {
-        var opcoes = OpenAiChatOptions.builder()
+        return cliente(OpenAiChatOptions.builder()
                 .baseUrl(props.urlDaApi())
                 .apiKey(chave)
                 .model(props.modelo())
                 .streamUsage(true)
-                .build();
+                .build(), observacoes);
+    }
+
+    /** Cliente com a observação do modelo ligada e a do HTTP desligada. */
+    static ChatModel cliente(OpenAiChatOptions opcoes, ObservationRegistry observacoes) {
         return OpenAiChatModel.builder()
                 .options(opcoes)
                 .observationRegistry(observacoes)

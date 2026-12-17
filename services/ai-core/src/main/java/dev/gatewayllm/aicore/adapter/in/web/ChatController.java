@@ -1,12 +1,16 @@
 package dev.gatewayllm.aicore.adapter.in.web;
 
 import dev.gatewayllm.aicore.application.Conversar;
+import dev.gatewayllm.aicore.application.Troca;
 import dev.gatewayllm.aicore.domain.Solicitante;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -42,7 +46,19 @@ class ChatController {
         this.tracer = tracer;
     }
 
-    record Pergunta(@NotBlank String question) {}
+    /** Limites da conversa recente (§5.3). O web corta antes de mandar; o que passa deles é recusado. */
+    static final int MAXIMO_DE_TROCAS = 3;
+    static final int MAXIMO_POR_TEXTO = 500;
+
+    record Pergunta(@NotBlank String question, @Size(max = MAXIMO_DE_TROCAS) List<@NotNull @Valid TrocaAnterior> history) {
+
+        List<Troca> anteriores() {
+            return history == null ? List.of() : history.stream().map(t -> new Troca(t.question(), t.answer())).toList();
+        }
+    }
+
+    record TrocaAnterior(
+            @NotBlank @Size(max = MAXIMO_POR_TEXTO) String question, @NotBlank @Size(max = MAXIMO_POR_TEXTO) String answer) {}
 
     @PostMapping(path = "/chat", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     SseEmitter chat(@Valid @RequestBody Pergunta pergunta, @AuthenticationPrincipal Jwt jwt) {
@@ -52,7 +68,7 @@ class ChatController {
         executor.execute(() -> {
             try {
                 var resultado = conversar.executar(
-                        solicitante, pergunta.question(), trecho -> enviar(emitter, "delta", Map.of("text", trecho)));
+                        solicitante, pergunta.anteriores(), pergunta.question(), trecho -> enviar(emitter, "delta", Map.of("text", trecho)));
                 enviar(emitter, "final", EventoFinal.de(traceId, resultado));
                 emitter.complete();
             } catch (RuntimeException e) {

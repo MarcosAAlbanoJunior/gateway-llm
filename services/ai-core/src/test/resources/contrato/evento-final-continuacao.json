@@ -1,0 +1,18 @@
+{
+  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
+  "model": "chat",
+  "promptVersion": "rag-v1",
+  "usage": { "inputTokens": 12, "outputTokens": 3 },
+  "sources": [
+    {
+      "documentId": "doc-123",
+      "title": "Política de limites PIX",
+      "chunkIndex": 4,
+      "score": 0.87,
+      "excerpt": "O limite diário no período noturno é de R$ 1.000,00."
+    }
+  ],
+  "answeredWithoutModel": false,
+  "servedFromCache": false,
+  "subject": "limite do PIX noturno"
+}

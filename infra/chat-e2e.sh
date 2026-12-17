@@ -4,6 +4,7 @@
 # POST /api/documents, imprimindo a resposta.
 # Uso, da raiz do repo, com o compose, o ai-core e o BFF de pé:
 #   infra/chat-e2e.sh [analista|gestor] ["pergunta"]
+#   infra/chat-e2e.sh analista|gestor "pergunta" --depois "pergunta anterior" "resposta anterior"
 #   infra/chat-e2e.sh analista|gestor --upload <arquivo> <publico|analistas|gestores> ["título"]
 # O upload sai com 1 se o BFF responder com erro (ex.: 403 para grupo fora do alcance, 413 acima de
 # UPLOAD_MAX_BYTES, 415 para tipo fora de texto, PDF e DOCX).
@@ -32,6 +33,11 @@ if [[ ${2:-} == --upload ]]; then
 else
   arquivo=
   pergunta=${2:-"Em uma frase, o que é um gateway de LLM?"}
+  anterior= resposta_anterior=
+  if [[ ${3:-} == --depois ]]; then
+    anterior=${4:?informe a pergunta anterior}
+    resposta_anterior=${5:?informe a resposta anterior}
+  fi
 fi
 case $usuario in
   analista) senha=$KC_ANALISTA_PASSWORD ;;
@@ -81,6 +87,9 @@ json_string() {
   s=${s//$'\n'/\\n}
   printf '"%s"' "$s"
 }
+conversa=
+[[ -n $anterior ]] &&
+  conversa=",\"history\":[{\"question\":$(json_string "$anterior"),\"answer\":$(json_string "$resposta_anterior")}]"
 curl -sS -N -b "$bff_jar" -H 'Content-Type: application/json' \
-  --data "{\"question\":$(json_string "$pergunta")}" "$BFF/api/chat"
+  --data "{\"question\":$(json_string "$pergunta")$conversa}" "$BFF/api/chat"
 echo

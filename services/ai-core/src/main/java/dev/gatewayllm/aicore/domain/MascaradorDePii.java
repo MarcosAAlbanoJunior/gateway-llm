@@ -1,6 +1,7 @@
 package dev.gatewayllm.aicore.domain;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Matcher;
@@ -36,7 +37,16 @@ public final class MascaradorDePii {
     private MascaradorDePii() {}
 
     public static String mascarar(String texto) {
+        return mascarar(texto, new HashMap<>());
+    }
+
+    /** Mascara textos que serão lidos juntos: a numeração é uma só, na ordem da lista. */
+    public static List<String> mascararJuntos(List<String> textos) {
         Map<String, Map<String, Integer>> marcadores = new HashMap<>();
+        return textos.stream().map(texto -> mascarar(texto, marcadores)).toList();
+    }
+
+    private static String mascarar(String texto, Map<String, Map<String, Integer>> marcadores) {
         Matcher m = PII.matcher(texto);
         StringBuilder saida = new StringBuilder();
         while (m.find()) {

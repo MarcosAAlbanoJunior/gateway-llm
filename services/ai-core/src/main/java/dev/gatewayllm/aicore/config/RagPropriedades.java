@@ -12,6 +12,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param scoreMinimo similaridade mínima de um trecho para entrar no contexto, de {@code RAG_MIN_SCORE} (ADR-0023)
  * @param versaoDoPrompt versão das instruções com contexto, no {@code promptVersion} do evento final
  * @param instrucoes prompt de sistema com contexto
+ * @param instrucoesComSinal prompt de sistema com contexto, que pede um sinal quando ele não responde (ADR-0024)
+ * @param instrucoesSemBase prompt de sistema da pergunta que os documentos não respondem (ADR-0024)
  * @param instrucoesGerais prompt de sistema da conversa e das perguntas gerais (ADR-0023)
  */
 @ConfigurationProperties("gateway.rag")
@@ -23,4 +25,6 @@ record RagPropriedades(
         double scoreMinimo,
         String versaoDoPrompt,
         String instrucoes,
-        String instrucoesGerais) {}
+        String instrucoesGerais,
+        String instrucoesComSinal,
+        String instrucoesSemBase) {}

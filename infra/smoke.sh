@@ -242,8 +242,8 @@ else
     falhou "analista não vê o documento de gestores" "sem evento final"
   elif jq -e --arg d "$documento" 'any(.sources[]; .documentId == $d)' <<<"$final" >/dev/null; then
     falhou "analista não vê o documento de gestores" "o documento $documento veio em sources"
-  elif jq -e '(.sources | length) == 0 and .answeredWithoutModel != true' <<<"$final" >/dev/null; then
-    falhou "analista não vê o documento de gestores" "sem fontes, mas answeredWithoutModel não é true"
+  elif jq -e '.origin != "not_found" and .origin != "general"' <<<"$final" >/dev/null; then
+    falhou "analista não vê o documento de gestores" "origin: $(jq -r '.origin // "ausente"' <<<"$final"), e a resposta não pode vir de documentos"
   else
     passou "analista não vê o documento de gestores"
   fi
@@ -255,6 +255,17 @@ else
     passou "pergunta geral sem resposta, limite conhecido do $CHAT_MODEL (README)"
   else
     falhou "pergunta geral respondida sem fontes" "origin: $(jq -r '.origin // "ausente"' <<<"$final" 2>/dev/null)"
+  fi
+  # ADR-0024: sem resposta nos documentos, indica o RH, sem fontes e sem número que o usuário não escreveu.
+  saida=$(infra/chat-e2e.sh analista "quando sai o décimo terceiro?" 2>&1)
+  final=$(evento_final "$saida")
+  resposta=$(grep '^data' <<<"$saida" | sed 's/^data: *//' | jq -rj '.text // empty' 2>/dev/null)
+  if ! jq -e '.origin == "not_found" and (.sources | length) == 0' <<<"$final" >/dev/null 2>&1; then
+    falhou "pergunta da empresa sem resposta nos documentos" "origin: $(jq -r '.origin // "ausente"' <<<"$final" 2>/dev/null)"
+  elif [[ $resposta != *RH* || $resposta =~ [0-9] ]]; then
+    falhou "pergunta da empresa sem resposta nos documentos" "a resposta não indica o RH ou traz um número"
+  else
+    passou "pergunta da empresa sem resposta nos documentos indica o RH"
   fi
   # Pergunta de continuação: a conversa vai ao modelo, mas não ao trace (ADR-0019, ADR-0021).
   final=$(evento_final "$(infra/chat-e2e.sh gestor "e qual é ela?" --depois "$pergunta_fase2" "É $marcador [1]." 2>&1)")

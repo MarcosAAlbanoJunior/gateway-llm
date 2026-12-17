@@ -150,9 +150,9 @@ Os desenhos, com o que já existe e o que cada issue acrescenta, estão em [`ARQ
    2. Mascara PII na pergunta e na conversa. Se houver conversa, pede ao modelo o assunto que falta na pergunta, com a chave do perfil, e o põe na frente dela para a busca (ADR-0021). Se essa chamada falhar, a pergunta segue como veio.
    3. Consulta o cache semântico com a pergunta já entendida (perfil, `prompt_version`, modelos e similaridade acima do limiar). Num acerto, devolve a resposta e as fontes guardadas, com `servedFromCache: true`, grava a auditoria e encerra.
    4. Busca os chunks mais próximos **filtrando pelos grupos do perfil** (o filtro vai na própria query do banco).
-   5. Se o melhor score ficar abaixo do mínimo configurado, pede ao modelo o tipo da pergunta (ADR-0023). Geral ou conversa: o modelo responde com o que sabe, com a conversa recente mascarada, sem fontes. Sobre a empresa, ou se a classificação falhar: responde "não encontrei informação sobre isso nos documentos" **sem pedir a resposta ao modelo**.
+   5. Se nenhum trecho passar do score mínimo, ou se o modelo disser no passo 7 que eles não respondem, pede ao modelo o tipo da pergunta (ADR-0023). Geral ou conversa: o modelo responde com o que sabe, com a conversa recente mascarada, sem fontes. Sobre a empresa, ou se a classificação falhar: o modelo explica o assunto em termos gerais e indica o RH, sem ver os trechos. Antes de mostrar, o `ai-core` confere a explicação: se ela trouxer número, data, lei, nome próprio ou afirmação sobre a empresa, sai um texto fixo no lugar (ADR-0024).
    6. Monta o prompt: responder apenas com base no contexto, citar as fontes e dizer que não sabe quando o contexto não for suficiente. O assunto da conversa, se houver, vai numa linha própria antes da pergunta.
-   7. Chama o modelo via LiteLLM com streaming, com a chave do perfil e temperatura 0 (ADR-0022).
+   7. Chama o modelo via LiteLLM com streaming, com a chave do perfil e temperatura 0 (ADR-0022). Se os trechos não respondem, o modelo escreve só um sinal, que o `ai-core` não mostra. Na pergunta na negativa ("não tem…?"), ele lê a resposta inteira antes de mostrar, para achar o "não sei" (ADR-0024).
    8. Grava a resposta no cache e a auditoria da requisição.
 3. A resposta chega ao front em streaming, seguida de um evento final com as fontes e o `trace_id`.
 
@@ -177,7 +177,7 @@ Evento final do stream:
 {
   "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
   "model": "ollama/llama3.1",
-  "promptVersion": "rag-v3",
+  "promptVersion": "rag-v4",
   "usage": { "inputTokens": 1240, "outputTokens": 210 },
   "sources": [
     {
@@ -195,16 +195,16 @@ Evento final do stream:
 }
 ```
 
-`subject` é o assunto tirado da conversa para entender a pergunta (`"auxílio-creche"`), ou `null` se ela foi usada como veio. `usage` e `answeredWithoutModel` falam só da resposta; as chamadas que acham o assunto e o tipo da pergunta não entram neles.
+`subject` é o assunto tirado da conversa para entender a pergunta (`"auxílio-creche"`), ou `null` se ela foi usada como veio. `usage` e `answeredWithoutModel` falam só da resposta mostrada (com o texto fixo, `answeredWithoutModel` é `true`, `model` vem vazio e `usage`, zerado); as chamadas que acham o assunto e o tipo da pergunta, e a tentativa de responder pelos documentos, não entram neles.
 
 `origin` diz de onde veio a resposta (ADR-0023), e a tela o mostra ao usuário:
 
 | `origin` | Quando | Na tela |
 |---|---|---|
-| `documents` | Algum trecho passou do score mínimo | As fontes |
+| `documents` | Os trechos achados respondem | As fontes |
 | `general` | Pergunta geral, respondida com o que o modelo sabe | "Conhecimento geral, não é regra da empresa." |
 | `conversation` | Cumprimento, agradecimento ou pergunta sobre o assistente | Nada |
-| `not_found` | Pergunta sobre a empresa sem trecho que sirva | "Resposta sem consulta ao modelo." |
+| `not_found` | Pergunta sobre a empresa que os documentos não respondem | "Não encontrei isso nos documentos. Confirme com o RH.", igual para todos os perfis |
 
 Evento de erro tipado, quando o orçamento da chave do perfil estoura no LiteLLM: `{"error": "budget_exceeded", "traceId": "..."}`. Não há fallback para outra chave.
 
@@ -290,7 +290,7 @@ Tabela `retrieval_audit`:
 | Controle de acesso na escrita | `ai-core` | Upload só para grupos que o perfil enxerga |
 | Cache | `ai-core` | Perfil na chave; ingestão invalida; CI falha com falso acerto |
 | PII | `ai-core` | Regex determinística para CPF, e-mail e telefone, na ingestão e na pergunta, trocados por marcadores (`[CPF_1]`) |
-| Contexto insuficiente | `ai-core` | Score mínimo: abaixo dele, pergunta sobre a empresa não é respondida pelo modelo (ADR-0023) |
+| Contexto insuficiente | `ai-core` | Score mínimo: abaixo dele, o modelo só explica em termos gerais, e o código confere antes de mostrar (ADR-0024) |
 | Segredos | todos | Variáveis de ambiente, nunca no front nem no repositório |
 
 ---
@@ -309,6 +309,7 @@ Tabela `retrieval_audit`:
 - `eval/conversations.jsonl`: perguntas feitas no meio de uma conversa, para medir como o assunto delas é achado (ADR-0021). `kind` diz se a pergunta depende da conversa (`depends`), muda de assunto (`topic_change`), já é completa (`complete`), vem depois de várias continuações (`long`) ou não tem resposta nos documentos (`no_answer`). `split: tune` serve para ajustar as instruções; `check`, só para conferir.
 - `eval/answers.jsonl`: perguntas com a resposta esperada, para contar as respostas que contradizem o documento (ADR-0021, ADR-0022). `subject` é o assunto da conversa; `right` e `wrong` são expressões regulares sobre a resposta em minúsculas e sem acentos. `split` funciona como nas conversas.
 - `eval/kinds.jsonl`: mensagens da empresa (`company`), gerais (`general`) e de conversa (`conversation`), para medir como o chat as distingue (ADR-0023). `person: true` marca as perguntas sobre pessoas, em que o erro é mais grave. `split` funciona como nas conversas.
+- `eval/unanswered.jsonl`: perguntas sobre a empresa sem resposta nos documentos (ADR-0024). `kind: near` tem um trecho parecido que não responde. `split: check2` é uma segunda parte reservada, também em `eval/answers.jsonl`.
 - `eval/cache_pairs.jsonl`: pares de perguntas com o resultado esperado no cache.
 
 ```json
@@ -371,6 +372,6 @@ Cada fase termina com algo funcionando de ponta a ponta.
 - [ ] Requisição ao `ai-core` sem JWT válido com `aud=ai-core` é recusada.
 - [ ] O analista não recebe conteúdo de documento restrito a gestores, nem na resposta, nem nas fontes, nem pelo cache.
 - [ ] O analista não consegue enviar documento para o grupo `gestores`.
-- [ ] Uma pergunta sobre a empresa sem trecho que sirva recebe "não encontrei", sem resposta do modelo; pergunta geral e conversa são respondidas, com a origem na tela.
+- [ ] Uma pergunta sobre a empresa sem resposta nos documentos recebe uma explicação geral, sem dado nem regra inventados, e a indicação do RH; pergunta geral e conversa são respondidas, com a origem na tela.
 - [ ] Nenhum log, span ou registro do banco contém CPF, e-mail ou telefone em texto puro.
 - [ ] O CI falha se o recall@k cair abaixo do limite ou se o cache tiver um falso acerto.

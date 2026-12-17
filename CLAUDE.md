@@ -49,6 +49,11 @@ Antes de mudar algo, leia `docs/SPEC.md` (o quê e o roteiro por fases) e o índ
   `eval/kinds.jsonl` pelo fluxo inteiro e conta a origem da resposta. Rode ao mudar o `CHAT_MODEL`, as instruções
   ou os exemplos de `LiteLlmClassificador`, ou as `instrucoes-gerais`. O erro grave é pergunta `company` com
   origem `GERAL` ou `CONVERSA`. Leia também as respostas, na saída de erro.
+- Avaliação da pergunta sem resposta nos documentos (ADR-0024): com o compose de pé, em `services/ai-core`,
+  `(set -a; . ../../.env; set +a; EVAL_SPLIT=tune ./mvnw -q test -Dtest='AvaliacaoSemResposta#fluxo')` passa
+  `eval/unanswered.jsonl` e as perguntas com resposta de `eval/answers.jsonl` pelo fluxo inteiro. `#comparar` compara
+  as formas de saber que os trechos não respondem. Rode ao mudar o `CHAT_MODEL`, as instruções de `prompt-rag.yml` ou
+  `ExplicacaoSemBase`. Leia as explicações na saída de erro: a conferência não pega toda afirmação inventada.
 - Texto com acento que o código usa não vai em `.properties`, que o Spring Boot lê em ISO-8859-1. As instruções do
   RAG e a versão do prompt ficam em `services/ai-core/src/main/resources/prompt-rag.yml`.
 - Schema do banco `aicore`: migrações do Flyway em `services/ai-core/src/main/resources/db/migration`

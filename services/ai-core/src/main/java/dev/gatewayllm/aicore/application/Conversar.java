@@ -1,5 +1,6 @@
 package dev.gatewayllm.aicore.application;
 
+import dev.gatewayllm.aicore.domain.ExplicacaoSemBase;
 import dev.gatewayllm.aicore.domain.Fonte;
 import dev.gatewayllm.aicore.domain.MascaradorDePii;
 import dev.gatewayllm.aicore.domain.Perfil;
@@ -9,20 +10,24 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.regex.Pattern;
 
 /**
  * Caso de uso do chat com RAG (§5.2): mascara a pergunta, busca os trechos que os grupos do perfil
  * permitem e responde com os que passam do score mínimo como contexto, devolvendo as fontes. Sem
- * nenhum trecho acima do mínimo, o tipo da pergunta decide (ADR-0023): a geral e a conversa o modelo
- * responde com o que sabe; a da empresa recebe que não encontrou, sem chamar o modelo.
+ * trecho que responda, o tipo da pergunta decide (ADR-0023): a geral e a conversa o modelo responde com o que
+ * sabe; a da empresa recebe uma explicação em termos gerais, conferida antes de sair (ADR-0024).
  *
  * <p>Numa conversa em andamento, acha antes o assunto que falta na pergunta. Ele vai na frente dela na
  * busca e numa linha própria para o modelo que responde. As palavras do usuário não mudam (ADR-0021).
  */
 public final class Conversar {
 
-    /** Resposta sem modelo quando nenhum trecho permitido passa do score mínimo. */
-    public static final String NAO_ENCONTREI = "Não encontrei informação sobre isso nos documentos.";
+    /** No lugar da explicação que não passou na conferência. */
+    public static final String NAO_ENCONTREI = "Não encontrei isso nos documentos. O RH pode confirmar como funciona na empresa.";
+    /** "Não tem auxílio?", e não "o que acontece se eu não entregar?". */
+    private static final Pattern NA_NEGATIVA = Pattern.compile("(?iu)^(?:(?!\\b(?:se|que|quando|quem|qual|quais|como|onde|porque"
+            + "|quant[oa]s?)\\b).)*?\\b(?:n[aã]o|nem|nunca|nenhuma?)\\b");
 
     private final ModeloDeChat modelo;
     private final BuscaDeTrechos busca;
@@ -62,17 +67,28 @@ public final class Conversar {
         List<Fonte> fontes = busca.buscar(perfil, buscada, perfil.gruposDeAcesso(), parametros.topK()).stream()
                 .filter(f -> f.score() >= parametros.scoreMinimo())
                 .toList();
-        if (fontes.isEmpty()) {
-            return semTrechos(perfil, conversa, mascarada, buscada, assunto, aoReceberTrecho);
+        Optional<RespostaDoModelo> resposta = fontes.isEmpty()
+                ? Optional.empty()
+                : pelosDocumentos(perfil, mascarada, comContexto(fontes, assunto, mascarada), aoReceberTrecho);
+        if (resposta.isEmpty()) {
+            return semResposta(perfil, conversa, mascarada, buscada, assunto, aoReceberTrecho);
         }
-        RespostaDoModelo resposta =
-                modelo.responder(perfil, parametros.instrucoes(), comContexto(fontes, assunto, mascarada), aoReceberTrecho);
         return new ResultadoDaConversa(
-                resposta.modelo(), parametros.versaoDoPrompt(), resposta.uso(), fontes, false, false, assunto,
+                resposta.get().modelo(), parametros.versaoDoPrompt(), resposta.get().uso(), fontes, false, false, assunto,
                 OrigemDaResposta.DOCUMENTOS);
     }
 
-    private ResultadoDaConversa semTrechos(
+    /** Vazio quando os trechos não respondem à pergunta; nesse caso, nada foi entregue (ADR-0024). */
+    private Optional<RespostaDoModelo> pelosDocumentos(
+            Perfil perfil, String pergunta, String mensagem, Consumer<String> aoReceberTrecho) {
+        boolean naNegativa = NA_NEGATIVA.matcher(pergunta).find();
+        var filtro = new FiltroDoSinal(aoReceberTrecho, naNegativa);
+        RespostaDoModelo resposta = modelo.responder(
+                perfil, naNegativa ? parametros.instrucoes() : parametros.instrucoesComSinal(), mensagem, filtro);
+        return filtro.respondeu() ? Optional.of(resposta) : Optional.empty();
+    }
+
+    private ResultadoDaConversa semResposta(
             Perfil perfil,
             List<Troca> conversa,
             String pergunta,
@@ -81,16 +97,35 @@ public final class Conversar {
             Consumer<String> aoReceberTrecho) {
         TipoDaPergunta tipo = tipoDe(perfil, perguntaComAssunto);
         if (tipo == TipoDaPergunta.EMPRESA) {
-            aoReceberTrecho.accept(NAO_ENCONTREI);
-            // Nenhum modelo respondeu: model vazio e uso zerado.
-            return new ResultadoDaConversa(
-                    "", parametros.versaoDoPrompt(), new Uso(0, 0), List.of(), true, false, assunto, OrigemDaResposta.NAO_ENCONTRADA);
+            return semBase(perfil, pergunta, assunto, aoReceberTrecho);
         }
         RespostaDoModelo resposta =
                 modelo.responder(perfil, parametros.instrucoesGerais(), comConversa(conversa, pergunta), aoReceberTrecho);
         return new ResultadoDaConversa(
                 resposta.modelo(), parametros.versaoDoPrompt(), resposta.uso(), List.of(), false, false, assunto,
                 tipo == TipoDaPergunta.GERAL ? OrigemDaResposta.GERAL : OrigemDaResposta.CONVERSA);
+    }
+
+    /** Confere a explicação inteira antes de entregar: não pode trazer dado da memória do modelo nem regra da empresa (ADR-0024). */
+    private ResultadoDaConversa semBase(
+            Perfil perfil, String pergunta, Optional<String> assunto, Consumer<String> aoReceberTrecho) {
+        var texto = new StringBuilder();
+        try {
+            RespostaDoModelo resposta =
+                    modelo.responder(perfil, parametros.instrucoesSemBase(), comAssunto(assunto, pergunta), texto::append);
+            if (ExplicacaoSemBase.podeSair(texto.toString(), assunto.map(a -> pergunta + "\n" + a).orElse(pergunta))) {
+                aoReceberTrecho.accept(texto.toString());
+                return new ResultadoDaConversa(
+                        resposta.modelo(), parametros.versaoDoPrompt(), resposta.uso(), List.of(), false, false, assunto,
+                        OrigemDaResposta.NAO_ENCONTRADA);
+            }
+        } catch (RuntimeException e) {
+            // Sem a explicação, o texto fixo ainda responde. O erro já foi registrado por quem chamou o modelo.
+        }
+        aoReceberTrecho.accept(NAO_ENCONTREI);
+        // O texto fixo não é de nenhum modelo: model vazio e uso zerado.
+        return new ResultadoDaConversa(
+                "", parametros.versaoDoPrompt(), new Uso(0, 0), List.of(), true, false, assunto, OrigemDaResposta.NAO_ENCONTRADA);
     }
 
     private TipoDaPergunta tipoDe(Perfil perfil, String pergunta) {
@@ -144,7 +179,10 @@ public final class Conversar {
                     .append(" (trecho ").append(f.indiceDoTrecho()).append(")\n")
                     .append(f.trecho()).append("\n\n");
         }
-        assunto.ifPresent(a -> texto.append("Assunto da conversa: ").append(a).append('\n'));
-        return texto.append("Pergunta: ").append(pergunta).toString();
+        return texto.append(comAssunto(assunto, pergunta)).toString();
+    }
+
+    private static String comAssunto(Optional<String> assunto, String pergunta) {
+        return assunto.map(a -> "Assunto da conversa: " + a + "\n").orElse("") + "Pergunta: " + pergunta;
     }
 }

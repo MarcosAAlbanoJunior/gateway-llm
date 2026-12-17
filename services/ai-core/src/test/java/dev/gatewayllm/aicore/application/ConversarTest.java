@@ -22,8 +22,17 @@ class ConversarTest {
         String instrucoesRecebidas;
         String perguntaRecebida;
 
+        /** Resposta à segunda chamada; sem ela, o modelo repete a primeira. */
+        String segundaResposta;
+        int chamadas;
+
         ModeloFake(String... trechos) {
             this.trechos = List.of(trechos);
+        }
+
+        ModeloFake depois(String resposta) {
+            segundaResposta = resposta;
+            return this;
         }
 
         @Override
@@ -31,7 +40,11 @@ class ConversarTest {
             perfilRecebido = perfil;
             instrucoesRecebidas = instrucoes;
             perguntaRecebida = pergunta;
-            trechos.forEach(aoReceberTrecho);
+            if (++chamadas == 2 && segundaResposta != null) {
+                aoReceberTrecho.accept(segundaResposta);
+            } else {
+                trechos.forEach(aoReceberTrecho);
+            }
             return new RespostaDoModelo("modelo-x", new Uso(12, 3));
         }
     }
@@ -60,7 +73,7 @@ class ConversarTest {
 
     static final double SCORE_MINIMO = 0.6;
     static final ParametrosDoRag PARAMETROS =
-            new ParametrosDoRag(4, SCORE_MINIMO, "rag-v1", "Responda só com base no contexto.", "Converse.");
+            new ParametrosDoRag(4, SCORE_MINIMO, "rag-v1", "Responda só com base no contexto.", "Converse.", "Use o sinal.", "Explique.");
     static final Fonte BONUS = new Fonte("doc-1", "Bônus 2027", 0, 0.91, "Meta de bônus da diretoria em 2027: 12%.");
     static final Fonte PIX = new Fonte("doc-2", "PIX", 3, 0.74, "Limite noturno do PIX: R$ 1.000.");
 
@@ -119,6 +132,119 @@ class ConversarTest {
             ModeloDeChat modelo, BuscaDeTrechos busca, ClassificadorDePergunta classificador, String pergunta) {
         return conversar(modelo, busca, new AssuntoFake(null), classificador)
                 .executar(new Solicitante("s", Perfil.ANALISTA), List.of(), pergunta, t -> {});
+    }
+
+    private static ResultadoDaConversa perguntar(ModeloFake modelo, TipoDaPergunta tipo, String pergunta, List<String> recebidos) {
+        return conversar(modelo, new BuscaFake(BONUS), new AssuntoFake("bônus"), new ClassificadorFake(tipo))
+                .executar(new Solicitante("s", Perfil.ANALISTA), CONVERSA, pergunta, recebidos::add);
+    }
+
+    @Test
+    void deveExplicarEmTermosGeraisQuandoOModeloSinalizaQueOsTrechosNaoRespondem() {
+        var modelo = new ModeloFake("SEM_", "RESPOSTA").depois("Costuma ser um benefício. O RH confirma.");
+        var recebidos = new ArrayList<String>();
+
+        var resultado = perguntar(modelo, TipoDaPergunta.EMPRESA, "e academia?", recebidos);
+
+        assertThat(recebidos).containsExactly("Costuma ser um benefício. O RH confirma.");
+        assertThat(modelo.instrucoesRecebidas).isEqualTo("Explique.");
+        assertThat(modelo.perguntaRecebida).isEqualTo("Assunto da conversa: bônus\nPergunta: e academia?");
+        assertThat(resultado.origem()).isEqualTo(OrigemDaResposta.NAO_ENCONTRADA);
+        assertThat(resultado.fontes()).isEmpty();
+        assertThat(resultado.respondidaSemModelo()).isFalse();
+    }
+
+    @Test
+    void deveTrocarAExplicacaoComDadoInventadoPeloTextoFixo() {
+        var modelo = new ModeloFake("SEM_RESPOSTA").depois("Costuma ser de trinta dias. O RH confirma.");
+        var recebidos = new ArrayList<String>();
+
+        var resultado = perguntar(modelo, TipoDaPergunta.EMPRESA, "e academia?", recebidos);
+
+        assertThat(recebidos).containsExactly(Conversar.NAO_ENCONTREI);
+        assertThat(resultado.respondidaSemModelo()).isTrue();
+        assertThat(resultado.modelo()).isEmpty();
+        assertThat(resultado.uso()).isEqualTo(new Uso(0, 0));
+    }
+
+    @Test
+    void deveResponderComoGeralQuandoOsTrechosNaoServemEAPerguntaEGeral() {
+        var modelo = new ModeloFake("SEM_RESPOSTA").depois("Canberra.");
+        var recebidos = new ArrayList<String>();
+
+        var resultado = perguntar(modelo, TipoDaPergunta.GERAL, "qual a capital da Austrália?", recebidos);
+
+        assertThat(recebidos).containsExactly("Canberra.");
+        assertThat(resultado.origem()).isEqualTo(OrigemDaResposta.GERAL);
+    }
+
+    @Test
+    void deveEntregarAosPoucosOQueNaoForOSinal() {
+        var modelo = new ModeloFake("S", "EM", " juros", ", é de 12% [1].");
+        var recebidos = new ArrayList<String>();
+
+        var resultado = perguntar(modelo, TipoDaPergunta.EMPRESA, "e a meta?", recebidos);
+
+        assertThat(recebidos).containsExactly("SEM juros", ", é de 12% [1].");
+        assertThat(modelo.instrucoesRecebidas).isEqualTo("Use o sinal.");
+        assertThat(resultado.origem()).isEqualTo(OrigemDaResposta.DOCUMENTOS);
+    }
+
+    @Test
+    void deveEntregarUmaRespostaCurtaQueParecaOComecoDoSinal() {
+        var recebidos = new ArrayList<String>();
+
+        perguntar(new ModeloFake("Sem"), TipoDaPergunta.EMPRESA, "e a meta?", recebidos);
+
+        assertThat(recebidos).containsExactly("Sem");
+    }
+
+    /** Na negativa, o modelo usa o sinal mesmo quando o trecho responde: vale o "não sei" da resposta inteira. */
+    @Test
+    void perguntaNaNegativaDeveUsarAsInstrucoesSemOSinal() {
+        var modelo = new ModeloFake("Tem, ", "de 12% [1].");
+        var recebidos = new ArrayList<String>();
+
+        var resultado = perguntar(modelo, TipoDaPergunta.EMPRESA, "nao tem bônus?", recebidos);
+
+        assertThat(modelo.instrucoesRecebidas).isEqualTo("Responda só com base no contexto.");
+        assertThat(recebidos).containsExactly("Tem, de 12% [1].");
+        assertThat(resultado.origem()).isEqualTo(OrigemDaResposta.DOCUMENTOS);
+    }
+
+    @Test
+    void oNaoNumaOracaoSecundariaNaoTornaAPerguntaNegativa() {
+        var modelo = new ModeloFake("O valor é descontado. [1]");
+
+        perguntar(modelo, TipoDaPergunta.EMPRESA, "o que acontece se eu não entregar o relatório?", new ArrayList<>());
+
+        assertThat(modelo.instrucoesRecebidas).isEqualTo("Use o sinal.");
+    }
+
+    @Test
+    void deveResponderComOTextoFixoQuandoAExplicacaoFalha() {
+        ModeloDeChat falha = (perfil, instrucoes, pergunta, t) -> {
+            throw new IllegalStateException("LiteLLM fora do ar");
+        };
+        var recebidos = new ArrayList<String>();
+
+        var resultado = conversar(falha, new BuscaFake())
+                .executar(new Solicitante("s", Perfil.ANALISTA), List.of(), "tem academia?", recebidos::add);
+
+        assertThat(recebidos).containsExactly(Conversar.NAO_ENCONTREI);
+        assertThat(resultado.respondidaSemModelo()).isTrue();
+        assertThat(resultado.origem()).isEqualTo(OrigemDaResposta.NAO_ENCONTRADA);
+    }
+
+    @Test
+    void perguntaNaNegativaSemRespostaDeveSerExplicadaEmTermosGerais() {
+        var modelo = new ModeloFake("Não sei; o contexto não trata disso.").depois("O RH confirma.");
+        var recebidos = new ArrayList<String>();
+
+        var resultado = perguntar(modelo, TipoDaPergunta.EMPRESA, "não tem academia?", recebidos);
+
+        assertThat(recebidos).containsExactly("O RH confirma.");
+        assertThat(resultado.origem()).isEqualTo(OrigemDaResposta.NAO_ENCONTRADA);
     }
 
     @Test
@@ -181,7 +307,7 @@ class ConversarTest {
 
         var resultado = perguntar(modelo, new BuscaFake(BONUS), new ClassificadorFake(TipoDaPergunta.GERAL), "o que é bônus?");
 
-        assertThat(modelo.instrucoesRecebidas).isEqualTo("Responda só com base no contexto.");
+        assertThat(modelo.instrucoesRecebidas).isEqualTo("Use o sinal.");
         assertThat(resultado.origem()).isEqualTo(OrigemDaResposta.DOCUMENTOS);
         assertThat(resultado.fontes()).containsExactly(BONUS);
     }
@@ -195,7 +321,7 @@ class ConversarTest {
 
         var resultado = perguntar(modelo, new BuscaFake(), falha, "tem seguro de vida?");
 
-        assertThat(modelo.perguntaRecebida).isNull();
+        assertThat(modelo.instrucoesRecebidas).isEqualTo("Explique.");
         assertThat(resultado.origem()).isEqualTo(OrigemDaResposta.NAO_ENCONTRADA);
     }
 
@@ -303,12 +429,12 @@ class ConversarTest {
 
     @Test
     void deveMandarAoModeloAsInstrucoesDoRagEOContextoComCadaFonteNumerada() {
-        var modelo = new ModeloFake();
+        var modelo = new ModeloFake("ok");
 
         conversar(modelo, new BuscaFake(BONUS, PIX)).executar(new Solicitante("s", Perfil.GESTOR), List.of(), "qual a meta?", t -> {});
 
         assertThat(modelo.perfilRecebido).isEqualTo(Perfil.GESTOR);
-        assertThat(modelo.instrucoesRecebidas).isEqualTo("Responda só com base no contexto.");
+        assertThat(modelo.instrucoesRecebidas).isEqualTo("Use o sinal.");
         assertThat(modelo.perguntaRecebida)
                 .contains("[1] Bônus 2027 (trecho 0)\nMeta de bônus da diretoria em 2027: 12%.")
                 .contains("[2] PIX (trecho 3)\nLimite noturno do PIX: R$ 1.000.")
@@ -329,26 +455,27 @@ class ConversarTest {
     }
 
     @Test
-    void deveResponderNaoEncontreiSemChamarOModeloQuandoABuscaNaoAchaNada() {
-        var modelo = new ModeloFake("não deveria aparecer");
+    void deveExplicarSemContextoQuandoABuscaNaoAchaNada() {
+        var modelo = new ModeloFake("O RH ", "confirma.");
         var recebidos = new ArrayList<String>();
 
         var resultado = conversar(modelo, new BuscaFake()).executar(new Solicitante("s", Perfil.ANALISTA), List.of(), "oi", recebidos::add);
 
-        assertThat(modelo.perguntaRecebida).as("o modelo não pode ser chamado").isNull();
-        assertThat(recebidos).containsExactly(Conversar.NAO_ENCONTREI);
-        assertThat(resultado).isEqualTo(new ResultadoDaConversa("", "rag-v1", new Uso(0, 0), List.of(), true, false, Optional.empty(), OrigemDaResposta.NAO_ENCONTRADA));
+        assertThat(modelo.instrucoesRecebidas).isEqualTo("Explique.");
+        assertThat(modelo.perguntaRecebida).isEqualTo("Pergunta: oi");
+        assertThat(recebidos).containsExactly("O RH confirma.");
+        assertThat(resultado).isEqualTo(new ResultadoDaConversa("modelo-x", "rag-v1", new Uso(12, 3), List.of(), false, false, Optional.empty(), OrigemDaResposta.NAO_ENCONTRADA));
     }
 
     @Test
-    void deveResponderNaoEncontreiSemChamarOModeloQuandoOMelhorScoreFicaAbaixoDoMinimo() {
+    void naoDeveMandarAoModeloOTrechoAbaixoDoMinimo() {
         var modelo = new ModeloFake();
         var fraca = new Fonte("doc-3", "Refeitório", 0, 0.59, "Horário do refeitório.");
 
         var resultado = conversar(modelo, new BuscaFake(fraca)).executar(new Solicitante("s", Perfil.GESTOR), List.of(), "meta?", t -> {});
 
-        assertThat(modelo.perguntaRecebida).isNull();
-        assertThat(resultado.respondidaSemModelo()).isTrue();
+        assertThat(modelo.perguntaRecebida).doesNotContain("refeitório");
+        assertThat(resultado.origem()).isEqualTo(OrigemDaResposta.NAO_ENCONTRADA);
         assertThat(resultado.fontes()).isEmpty();
     }
 

@@ -15,7 +15,7 @@ describe('evento final do POST /chat (§5.3)', () => {
     expect(decodificarEventoFinal(contrato)).toEqual({
       traceId: '4bf92f3577b34da6a3ce929d0e0e4736',
       model: '',
-      promptVersion: 'rag-v3',
+      promptVersion: 'rag-v4',
       usage: { inputTokens: 0, outputTokens: 0 },
       sources: [],
       answeredWithoutModel: true,
@@ -29,7 +29,7 @@ describe('evento final do POST /chat (§5.3)', () => {
     expect(decodificarEventoFinal(contratoComFontes)).toEqual({
       traceId: '4bf92f3577b34da6a3ce929d0e0e4736',
       model: 'chat',
-      promptVersion: 'rag-v3',
+      promptVersion: 'rag-v4',
       usage: { inputTokens: 12, outputTokens: 3 },
       sources: [{
         documentId: 'doc-123',

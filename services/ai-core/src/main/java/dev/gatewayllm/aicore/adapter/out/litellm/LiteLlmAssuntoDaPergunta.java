@@ -114,12 +114,17 @@ public final class LiteLlmAssuntoDaPergunta implements AssuntoDaPergunta {
         var texto = new StringBuilder("Conversa:\n");
         for (Troca t : anteriores) {
             texto.append("Usuário: ").append(emUmaLinha(t.pergunta())).append('\n');
-            texto.append("Assistente: ").append(emUmaLinha(t.resposta())).append('\n');
+            texto.append("Assistente: ").append(inicio(emUmaLinha(t.resposta()))).append('\n');
         }
         return texto.append("\nÚltima pergunta: ").append(emUmaLinha(pergunta)).toString();
     }
 
     /** Uma quebra de linha no texto do usuário passaria por outra fala da conversa. */
+    /** O assunto aparece no começo da resposta, e as instruções foram medidas com falas até este tamanho. */
+    private static String inicio(String resposta) {
+        return resposta.length() <= 500 ? resposta : resposta.substring(0, 500);
+    }
+
     private static String emUmaLinha(String texto) {
         return texto.strip().replaceAll("\\s+", " ");
     }

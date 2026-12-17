@@ -60,7 +60,7 @@ class ConversarTest {
 
     static final double SCORE_MINIMO = 0.6;
     static final ParametrosDoRag PARAMETROS =
-            new ParametrosDoRag(4, SCORE_MINIMO, "rag-v1", "Responda só com base no contexto.");
+            new ParametrosDoRag(4, SCORE_MINIMO, "rag-v1", "Responda só com base no contexto.", "Converse.");
     static final Fonte BONUS = new Fonte("doc-1", "Bônus 2027", 0, 0.91, "Meta de bônus da diretoria em 2027: 12%.");
     static final Fonte PIX = new Fonte("doc-2", "PIX", 3, 0.74, "Limite noturno do PIX: R$ 1.000.");
 
@@ -91,7 +91,112 @@ class ConversarTest {
     }
 
     static Conversar conversar(ModeloDeChat modelo, BuscaDeTrechos busca, AssuntoDaPergunta assunto) {
-        return new Conversar(modelo, busca, assunto, PARAMETROS);
+        return conversar(modelo, busca, assunto, new ClassificadorFake(TipoDaPergunta.EMPRESA));
+    }
+
+    static Conversar conversar(
+            ModeloDeChat modelo, BuscaDeTrechos busca, AssuntoDaPergunta assunto, ClassificadorDePergunta classificador) {
+        return new Conversar(modelo, busca, assunto, classificador, PARAMETROS);
+    }
+
+    /** Classificador fake: devolve o tipo configurado e registra o que recebeu. */
+    static final class ClassificadorFake implements ClassificadorDePergunta {
+        final TipoDaPergunta tipo;
+        String perguntaRecebida;
+
+        ClassificadorFake(TipoDaPergunta tipo) {
+            this.tipo = tipo;
+        }
+
+        @Override
+        public TipoDaPergunta classificar(Perfil perfil, String pergunta) {
+            perguntaRecebida = pergunta;
+            return tipo;
+        }
+    }
+
+    private static ResultadoDaConversa perguntar(
+            ModeloDeChat modelo, BuscaDeTrechos busca, ClassificadorDePergunta classificador, String pergunta) {
+        return conversar(modelo, busca, new AssuntoFake(null), classificador)
+                .executar(new Solicitante("s", Perfil.ANALISTA), List.of(), pergunta, t -> {});
+    }
+
+    @Test
+    void deveResponderAPerguntaGeralComOModeloESemFontes() {
+        var modelo = new ModeloFake("É o juro sobre juro.");
+
+        var resultado = perguntar(modelo, new BuscaFake(), new ClassificadorFake(TipoDaPergunta.GERAL), "o que é juro composto?");
+
+        assertThat(modelo.instrucoesRecebidas).isEqualTo("Converse.");
+        assertThat(modelo.perguntaRecebida).isEqualTo("Mensagem: o que é juro composto?");
+        assertThat(resultado.origem()).isEqualTo(OrigemDaResposta.GERAL);
+        assertThat(resultado.fontes()).isEmpty();
+        assertThat(resultado.respondidaSemModelo()).isFalse();
+        assertThat(resultado.uso()).isEqualTo(new Uso(12, 3));
+    }
+
+    @Test
+    void deveDizerQueFoiSoConversa() {
+        var resultado = perguntar(new ModeloFake("Olá!"), new BuscaFake(), new ClassificadorFake(TipoDaPergunta.CONVERSA), "oi");
+
+        assertThat(resultado.origem()).isEqualTo(OrigemDaResposta.CONVERSA);
+    }
+
+    @Test
+    void deveMandarAConversaMascaradaAoResponderAPerguntaGeral() {
+        var modelo = new ModeloFake("ok");
+        var conversa = List.of(new Troca("sou a@b.com, o que é PIX?", "Um pagamento:\n- na hora", false));
+        var classificador = new ClassificadorFake(TipoDaPergunta.GERAL);
+
+        conversar(modelo, new BuscaFake(), new AssuntoFake("PIX"), classificador)
+                .executar(new Solicitante("s", Perfil.ANALISTA), conversa, "dê um exemplo", t -> {});
+
+        assertThat(classificador.perguntaRecebida).isEqualTo("PIX: dê um exemplo");
+        assertThat(modelo.perguntaRecebida).isEqualTo("""
+                Conversa até aqui:
+                Usuário: sou [EMAIL_1], o que é PIX?
+                Assistente: Um pagamento:
+                - na hora
+
+                Mensagem: dê um exemplo""");
+    }
+
+    /** Traduzida ou resumida sem os documentos, uma regra da empresa sairia com o aviso de que não é da empresa. */
+    @Test
+    void naoDeveMandarAsRespostasSobreAEmpresaAoResponderAPerguntaGeral() {
+        var modelo = new ModeloFake("ok");
+        var conversa = List.of(
+                new Troca("Existe auxílio-creche?", "Sim, de R$ 650 [1].", true), new Troca("oi", "Olá!", false));
+
+        conversar(modelo, new BuscaFake(), new AssuntoFake(null), new ClassificadorFake(TipoDaPergunta.GERAL))
+                .executar(new Solicitante("s", Perfil.ANALISTA), conversa, "traduza sua resposta", t -> {});
+
+        assertThat(modelo.perguntaRecebida).contains("Usuário: oi\nAssistente: Olá!").doesNotContain("creche", "650");
+    }
+
+    /** Uma pergunta que parece geral ("quem é Fulana?") pode estar respondida num documento. */
+    @Test
+    void deveUsarOsDocumentosQuandoABuscaAchaMesmoQueAPerguntaPareceGeral() {
+        var modelo = new ModeloFake("ok");
+
+        var resultado = perguntar(modelo, new BuscaFake(BONUS), new ClassificadorFake(TipoDaPergunta.GERAL), "o que é bônus?");
+
+        assertThat(modelo.instrucoesRecebidas).isEqualTo("Responda só com base no contexto.");
+        assertThat(resultado.origem()).isEqualTo(OrigemDaResposta.DOCUMENTOS);
+        assertThat(resultado.fontes()).containsExactly(BONUS);
+    }
+
+    @Test
+    void deveTratarComoDaEmpresaQuandoAClassificacaoFalha() {
+        var modelo = new ModeloFake("não deveria aparecer");
+        ClassificadorDePergunta falha = (perfil, pergunta) -> {
+            throw new IllegalStateException("LiteLLM fora do ar");
+        };
+
+        var resultado = perguntar(modelo, new BuscaFake(), falha, "tem seguro de vida?");
+
+        assertThat(modelo.perguntaRecebida).isNull();
+        assertThat(resultado.origem()).isEqualTo(OrigemDaResposta.NAO_ENCONTRADA);
     }
 
     @Test
@@ -232,7 +337,7 @@ class ConversarTest {
 
         assertThat(modelo.perguntaRecebida).as("o modelo não pode ser chamado").isNull();
         assertThat(recebidos).containsExactly(Conversar.NAO_ENCONTREI);
-        assertThat(resultado).isEqualTo(new ResultadoDaConversa("", "rag-v1", new Uso(0, 0), List.of(), true, false, Optional.empty()));
+        assertThat(resultado).isEqualTo(new ResultadoDaConversa("", "rag-v1", new Uso(0, 0), List.of(), true, false, Optional.empty(), OrigemDaResposta.NAO_ENCONTRADA));
     }
 
     @Test

@@ -1,7 +1,7 @@
 ---
 id: ADR-0006
 title: Exigir score mínimo de busca antes de chamar o modelo
-status: Aceito
+status: Substituído por ADR-0023
 date: 2026-12-14
 summary: Abaixo do score mínimo, o ai-core responde "não encontrei" sem chamar o modelo; evita resposta inventada e custo.
 modules: [ai-core]

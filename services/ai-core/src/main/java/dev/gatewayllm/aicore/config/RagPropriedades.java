@@ -9,9 +9,10 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param modeloDeEmbedding nome do {@code EMBEDDING_MODEL}, parte da etiqueta gravada em cada trecho (ADR-0018)
  * @param tokensPorTrecho tamanho máximo de cada trecho na ingestão (§5.1)
  * @param topK quantos trechos a busca devolve para o contexto (§5.2)
- * @param scoreMinimo similaridade mínima de um trecho para entrar no contexto, de {@code RAG_MIN_SCORE} (ADR-0006)
+ * @param scoreMinimo similaridade mínima de um trecho para entrar no contexto, de {@code RAG_MIN_SCORE} (ADR-0023)
  * @param versaoDoPrompt versão das instruções com contexto, no {@code promptVersion} do evento final
  * @param instrucoes prompt de sistema com contexto
+ * @param instrucoesGerais prompt de sistema da conversa e das perguntas gerais (ADR-0023)
  */
 @ConfigurationProperties("gateway.rag")
 record RagPropriedades(
@@ -21,4 +22,5 @@ record RagPropriedades(
         int topK,
         double scoreMinimo,
         String versaoDoPrompt,
-        String instrucoes) {}
+        String instrucoes,
+        String instrucoesGerais) {}

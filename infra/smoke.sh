@@ -247,6 +247,15 @@ else
   else
     passou "analista não vê o documento de gestores"
   fi
+  # ADR-0023: pergunta geral é respondida pelo modelo, sem fontes e com a origem.
+  final=$(evento_final "$(infra/chat-e2e.sh analista "qual a capital da Austrália?" 2>&1)")
+  if jq -e '.origin == "general" and .answeredWithoutModel == false and (.sources | length) == 0' <<<"$final" >/dev/null 2>&1; then
+    passou "pergunta geral respondida sem fontes"
+  elif [[ $CHAT_MODEL == llama3.2:1b ]] && jq -e '.origin == "not_found"' <<<"$final" >/dev/null 2>&1; then
+    passou "pergunta geral sem resposta, limite conhecido do $CHAT_MODEL (README)"
+  else
+    falhou "pergunta geral respondida sem fontes" "origin: $(jq -r '.origin // "ausente"' <<<"$final" 2>/dev/null)"
+  fi
   # Pergunta de continuação: a conversa vai ao modelo, mas não ao trace (ADR-0019, ADR-0021).
   final=$(evento_final "$(infra/chat-e2e.sh gestor "e qual é ela?" --depois "$pergunta_fase2" "É $marcador [1]." 2>&1)")
   trace_id=$(jq -r 'select(has("subject")) | .traceId // empty' <<<"$final" 2>/dev/null)

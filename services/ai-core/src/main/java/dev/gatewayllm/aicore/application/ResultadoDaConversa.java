@@ -7,7 +7,7 @@ import java.util.Optional;
 /**
  * Fim de uma conversa: o que vai no evento final do {@code POST /chat} (§5.3), menos o trace.
  *
- * @param uso tokens da resposta; a chamada que acha o assunto não entra
+ * @param uso tokens da resposta; as chamadas que acham o assunto e o tipo da pergunta não entram
  * @param assunto o assunto que faltava na pergunta (ADR-0021); vazio se nada faltava
  */
 public record ResultadoDaConversa(
@@ -17,7 +17,8 @@ public record ResultadoDaConversa(
         List<Fonte> fontes,
         boolean respondidaSemModelo,
         boolean servidaDoCache,
-        Optional<String> assunto) {
+        Optional<String> assunto,
+        OrigemDaResposta origem) {
 
     public ResultadoDaConversa {
         fontes = List.copyOf(fontes);

@@ -1,15 +1,15 @@
 import { conferir } from './api.ts';
-import { decodificarEventoFinal, MAXIMO_DE_TROCAS, MAXIMO_POR_TEXTO, type EventoFinal, type TrocaAnterior } from './contrato.ts';
+import { decodificarEventoFinal, MAXIMO_DE_TROCAS, MAXIMO_POR_PERGUNTA, MAXIMO_POR_RESPOSTA, type EventoFinal, type TrocaAnterior } from './contrato.ts';
 import { lerEventos } from './sse.ts';
 
 /**
  * Corta no fim de uma palavra e tira o número que sobrar no fim: metade de um CPF ou de um telefone
  * passaria pelo mascaramento do ai-core. Sem onde cortar, fica "…", para a troca não sumir da conversa.
  */
-function cortar(texto: string): string {
+function cortar(texto: string, maximo: number): string {
   const limpo = texto.trim();
-  if (limpo.length <= MAXIMO_POR_TEXTO) return limpo;
-  const inicio = limpo.slice(0, MAXIMO_POR_TEXTO + 1);
+  if (limpo.length <= maximo) return limpo;
+  const inicio = limpo.slice(0, maximo + 1);
   const fim = inicio.search(/\s\S*$/);
   return inicio.slice(0, Math.max(fim, 0)).replace(/[\d\s()+.-]+$/, '') || '…';
 }
@@ -19,7 +19,7 @@ export function conversaRecente(trocas: TrocaAnterior[]): TrocaAnterior[] {
   return trocas
     .filter((t) => t.answer.trim())
     .slice(-MAXIMO_DE_TROCAS)
-    .map((t) => ({ question: cortar(t.question), answer: cortar(t.answer) }));
+    .map((t) => ({ question: cortar(t.question, MAXIMO_POR_PERGUNTA), answer: cortar(t.answer, MAXIMO_POR_RESPOSTA), origin: t.origin }));
 }
 
 /**

@@ -20,8 +20,11 @@ infra/smoke.sh                                   # confere cada serviço; sai co
 ```
 
 Na primeira subida, o serviço `ollama-init` baixa os modelos de chat e de embedding (cerca de
-1,6 GB com os modelos padrão), e o `--wait` só volta depois disso. O Ollama roda em CPU; com placa
-NVIDIA, veja [Usar a GPU](#usar-a-gpu).
+5,3 GB com os modelos padrão), e o `--wait` só volta depois disso. O Ollama roda em CPU, e o modelo de
+chat padrão (`qwen2.5:7b`) demora mais nela; com placa NVIDIA, veja [Usar a GPU](#usar-a-gpu).
+
+Com pouca memória, `CHAT_MODEL=llama3.2:1b` no `.env` funciona para perguntas sobre os documentos, mas não
+conversa bem além deles: responde "não encontrei" a quase toda pergunta geral (ADR-0023).
 
 Para derrubar: `docker compose -f infra/docker-compose.yml down`. Os dados ficam nos volumes;
 `down -v` apaga tudo, inclusive os modelos baixados.

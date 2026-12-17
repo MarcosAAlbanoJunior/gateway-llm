@@ -48,17 +48,25 @@ class ChatController {
 
     /** Limites da conversa recente (§5.3). O web corta antes de mandar; o que passa deles é recusado. */
     static final int MAXIMO_DE_TROCAS = 3;
-    static final int MAXIMO_POR_TEXTO = 500;
+    static final int MAXIMO_POR_PERGUNTA = 500;
+    static final int MAXIMO_POR_RESPOSTA = 2000;
 
     record Pergunta(@NotBlank String question, @Size(max = MAXIMO_DE_TROCAS) List<@NotNull @Valid TrocaAnterior> history) {
 
         List<Troca> anteriores() {
-            return history == null ? List.of() : history.stream().map(t -> new Troca(t.question(), t.answer())).toList();
+            return history == null ? List.of() : history.stream().map(TrocaAnterior::comoTroca).toList();
         }
     }
 
     record TrocaAnterior(
-            @NotBlank @Size(max = MAXIMO_POR_TEXTO) String question, @NotBlank @Size(max = MAXIMO_POR_TEXTO) String answer) {}
+            @NotBlank @Size(max = MAXIMO_POR_PERGUNTA) String question,
+            @NotBlank @Size(max = MAXIMO_POR_RESPOSTA) String answer,
+            String origin) {
+
+        Troca comoTroca() {
+            return new Troca(question, answer, !EventoFinal.GERAL.equals(origin) && !EventoFinal.CONVERSA.equals(origin));
+        }
+    }
 
     @PostMapping(path = "/chat", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     SseEmitter chat(@Valid @RequestBody Pergunta pergunta, @AuthenticationPrincipal Jwt jwt) {

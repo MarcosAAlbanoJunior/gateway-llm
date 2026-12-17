@@ -5,6 +5,7 @@ internos, com toda chamada a modelo passando pelo LiteLLM, login real com Keyclo
 perfil na busca e OpenTelemetry de ponta a ponta.
 
 - O que o sistema faz e o roteiro por fases: [`docs/SPEC.md`](docs/SPEC.md)
+- Desenho da arquitetura, com o que existe e o que vem: [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md)
 - Decisões de arquitetura: [`docs/adr/`](docs/adr/README.md)
 
 ## Subir o ambiente local

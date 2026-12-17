@@ -33,11 +33,19 @@ Antes de mudar algo, leia `docs/SPEC.md` (o quê e o roteiro por fases) e o índ
   -f infra/docker-compose.yml up -d --wait litellm` e, com o `.env` carregado, exporte
   `EMBEDDING_DIMENSION`, `EMBEDDING_QUERY_PREFIX` e `EMBEDDING_DOCUMENT_PREFIX` dele. No fim,
   `docker compose -f infra/docker-compose.yml up -d --wait` volta tudo ao `.env`. Ela não roda no `./mvnw test` nem no `verify`.
-- Avaliação das perguntas de continuação (ADR-0020): com o compose de pé, em `services/ai-core`,
+- Avaliação das perguntas de continuação (ADR-0021): com o compose de pé, em `services/ai-core`,
   `(set -a; . ../../.env; set +a; EVAL_SPLIT=tune ./mvnw -q test -Dtest=AvaliacaoDaContinuacao)` compara as
   formas de achar o assunto com `eval/conversations.jsonl`. Rode ao mudar o `CHAT_MODEL` ou as instruções de
   `LiteLlmAssuntoDaPergunta`. Ajuste olhando só a parte `tune` e confira no fim com `check`, o padrão. Leva
   alguns minutos na CPU.
+- Avaliação das respostas (ADR-0021, ADR-0022): com o compose de pé, em `services/ai-core`,
+  `(set -a; . ../../.env; set +a; EVAL_SPLIT=tune EVAL_TEMPERATURES=0 ./mvnw -q test -Dtest=AvaliacaoDaResposta)`
+  repete cada pergunta de `eval/answers.jsonl` e conta as respostas que contradizem o documento. Rode ao mudar o
+  `CHAT_MODEL`, a `CHAT_TEMPERATURE`, as instruções do RAG ou como o contexto é montado. `EVAL_REPEAT` diz quantas
+  vezes (padrão 10) e `EVAL_TEMPERATURES`, quais (padrão `padrão,0.4,0.2,0`). Leia as respostas na saída de erro: a
+  classe vem de expressões regulares. Com o conjunto todo e as quatro temperaturas, são milhares de chamadas.
+- Texto com acento que o código usa não vai em `.properties`, que o Spring Boot lê em ISO-8859-1. As instruções do
+  RAG e a versão do prompt ficam em `services/ai-core/src/main/resources/prompt-rag.yml`.
 - Schema do banco `aicore`: migrações do Flyway em `services/ai-core/src/main/resources/db/migration`
   (ADR-0016). Migração aplicada não se edita; mudança é migração nova.
 - Gate do web e do BFF: `npm ci && npm test && npm run build` na raiz. O `build` do BFF é só o

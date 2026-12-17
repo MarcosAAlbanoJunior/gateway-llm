@@ -58,6 +58,7 @@ public final class LiteLlmModeloDeChat implements ModeloDeChat {
                 .baseUrl(props.urlDaApi())
                 .apiKey(chave)
                 .model(props.modelo())
+                .temperature(props.temperaturaDaResposta())
                 .streamUsage(true)
                 .build(), observacoes);
     }

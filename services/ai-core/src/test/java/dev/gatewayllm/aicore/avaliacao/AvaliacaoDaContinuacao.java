@@ -79,7 +79,7 @@ class AvaliacaoDaContinuacao {
         var props = new LiteLlmPropriedades(url, "chat", "embedding", chave, "nao-usada",
                 System.getenv("LITELLM_KEY_INGESTAO"),
                 Objects.requireNonNull(System.getenv("EMBEDDING_QUERY_PREFIX")),
-                Objects.requireNonNull(System.getenv("EMBEDDING_DOCUMENT_PREFIX")));
+                Objects.requireNonNull(System.getenv("EMBEDDING_DOCUMENT_PREFIX")), 0);
         var embeddings = LiteLlmEmbeddings.criar(
                 props, Integer.parseInt(System.getenv().getOrDefault("EMBEDDING_DIMENSION", "768")), ObservationRegistry.NOOP);
         AssuntoDaPergunta emUso = LiteLlmAssuntoDaPergunta.criar(props, ObservationRegistry.NOOP, Map::of);

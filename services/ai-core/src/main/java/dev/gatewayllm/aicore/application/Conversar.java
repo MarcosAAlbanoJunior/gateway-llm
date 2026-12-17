@@ -15,8 +15,8 @@ import java.util.function.Consumer;
  * permitem e responde com os que passam do score mínimo como contexto, devolvendo as fontes. Sem
  * nenhum trecho acima do mínimo, responde que não encontrou, sem chamar o modelo (ADR-0006).
  *
- * <p>Numa conversa em andamento, acha antes o assunto que falta na pergunta e o põe na frente dela. As
- * palavras do usuário não mudam (ADR-0020).
+ * <p>Numa conversa em andamento, acha antes o assunto que falta na pergunta. Ele vai na frente dela na
+ * busca e numa linha própria para o modelo que responde. As palavras do usuário não mudam (ADR-0021).
  */
 public final class Conversar {
 
@@ -51,8 +51,8 @@ public final class Conversar {
         }
         var perfil = solicitante.perfil();
         Optional<String> assunto = assuntoQueFalta(perfil, conversa, mascarada);
-        String entendida = assunto.map(a -> a + ": " + mascarada).orElse(mascarada);
-        List<Fonte> fontes = busca.buscar(perfil, entendida, perfil.gruposDeAcesso(), parametros.topK()).stream()
+        String buscada = assunto.map(a -> a + ": " + mascarada).orElse(mascarada);
+        List<Fonte> fontes = busca.buscar(perfil, buscada, perfil.gruposDeAcesso(), parametros.topK()).stream()
                 .filter(f -> f.score() >= parametros.scoreMinimo())
                 .toList();
         if (fontes.isEmpty()) {
@@ -61,7 +61,7 @@ public final class Conversar {
             return new ResultadoDaConversa("", parametros.versaoDoPrompt(), new Uso(0, 0), List.of(), true, false, assunto);
         }
         RespostaDoModelo resposta =
-                modelo.responder(perfil, parametros.instrucoes(), comContexto(fontes, entendida), aoReceberTrecho);
+                modelo.responder(perfil, parametros.instrucoes(), comContexto(fontes, assunto, mascarada), aoReceberTrecho);
         return new ResultadoDaConversa(
                 resposta.modelo(), parametros.versaoDoPrompt(), resposta.uso(), fontes, false, false, assunto);
     }
@@ -78,8 +78,11 @@ public final class Conversar {
         }
     }
 
-    /** Contexto numerado na ordem da busca, para o modelo citar as fontes por número, e a pergunta no fim. */
-    static String comContexto(List<Fonte> fontes, String pergunta) {
+    /**
+     * Contexto numerado na ordem da busca, para o modelo citar as fontes por número, e a pergunta no fim.
+     * O assunto vai numa linha própria: colado na pergunta, o modelo negava o que o contexto diz (ADR-0021).
+     */
+    static String comContexto(List<Fonte> fontes, Optional<String> assunto, String pergunta) {
         var texto = new StringBuilder("Contexto:\n\n");
         for (int i = 0; i < fontes.size(); i++) {
             Fonte f = fontes.get(i);
@@ -87,6 +90,7 @@ public final class Conversar {
                     .append(" (trecho ").append(f.indiceDoTrecho()).append(")\n")
                     .append(f.trecho()).append("\n\n");
         }
+        assunto.ifPresent(a -> texto.append("Assunto da conversa: ").append(a).append('\n'));
         return texto.append("Pergunta: ").append(pergunta).toString();
     }
 }

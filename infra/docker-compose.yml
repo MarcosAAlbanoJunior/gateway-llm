@@ -167,6 +167,8 @@ services:
       EMBEDDING_QUERY_PREFIX: ${EMBEDDING_QUERY_PREFIX?defina EMBEDDING_QUERY_PREFIX no .env}
       EMBEDDING_DOCUMENT_PREFIX: ${EMBEDDING_DOCUMENT_PREFIX?defina EMBEDDING_DOCUMENT_PREFIX no .env}
       RAG_MIN_SCORE: ${RAG_MIN_SCORE:?defina RAG_MIN_SCORE no .env (muda com o EMBEDDING_MODEL)}
+      # Opcional: sem ela, vale o valor medido (ADR-0022).
+      CHAT_TEMPERATURE: ${CHAT_TEMPERATURE:-0}
       UPLOAD_MAX_BYTES: ${UPLOAD_MAX_BYTES:?defina UPLOAD_MAX_BYTES no .env}
       KEYCLOAK_ISSUER: http://localhost:8080/realms/gateway-llm
       KEYCLOAK_JWKS_URI: http://keycloak:8080/realms/gateway-llm/protocol/openid-connect/certs

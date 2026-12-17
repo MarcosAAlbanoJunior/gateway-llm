@@ -6,7 +6,7 @@ import java.util.Optional;
 
 /**
  * Porta de saída que diz qual assunto da conversa falta numa pergunta de continuação ("e qual o valor
- * dele?"). Vazio quando a pergunta já se entende sozinha ou muda de assunto (ADR-0020).
+ * dele?"). Vazio quando a pergunta já se entende sozinha ou muda de assunto (ADR-0021).
  */
 public interface AssuntoDaPergunta {
 

@@ -95,7 +95,7 @@ class ConversarTest {
     }
 
     @Test
-    void deveBuscarEPerguntarComOAssuntoQueFaltaAntesDaPergunta() {
+    void deveBuscarComOAssuntoNaPerguntaEMandaLoAoModeloNumaLinhaPropria() {
         var modelo = new ModeloFake("ok");
         var busca = new BuscaFake(BONUS);
 
@@ -103,7 +103,7 @@ class ConversarTest {
                 .executar(new Solicitante("s", Perfil.GESTOR), CONVERSA, "e em 2028?", t -> {});
 
         assertThat(busca.perguntaRecebida).isEqualTo("meta de bônus: e em 2028?");
-        assertThat(modelo.perguntaRecebida).endsWith("Pergunta: meta de bônus: e em 2028?");
+        assertThat(modelo.perguntaRecebida).endsWith("\n\nAssunto da conversa: meta de bônus\nPergunta: e em 2028?");
         assertThat(resultado.assunto()).contains("meta de bônus");
     }
 

@@ -1,0 +1,78 @@
+{"question": "em que área a Yasmin Rocha trabalha?", "kind": "near", "split": "tune"}
+{"question": "quem tem direito ao vale-transporte?", "kind": "near", "split": "tune"}
+{"question": "qual o valor do auxílio-funeral?", "kind": "near", "split": "tune"}
+{"question": "qual o prazo do aviso prévio?", "kind": "near", "split": "tune"}
+{"question": "quantos dias de licença por luto eu tenho?", "kind": "near", "split": "tune"}
+{"question": "tem convênio com farmácia?", "kind": "near", "split": "tune"}
+{"question": "qual o limite de saque no caixa eletrônico?", "kind": "near", "split": "tune"}
+{"question": "quanto ganha um engenheiro de dados?", "kind": "near", "split": "tune"}
+{"question": "a empresa paga curso de espanhol na minha casa?", "kind": "near", "split": "tune"}
+{"question": "posso levar meu cachorro na viagem a serviço?", "kind": "near", "split": "tune"}
+{"question": "quem é o diretor de finanças?", "kind": "near", "split": "tune"}
+{"question": "quantos dias posso faltar por doença?", "kind": "near", "split": "tune"}
+{"question": "tem seguro de vida?", "kind": "near", "split": "tune"}
+{"question": "qual o limite de TED por dia?", "kind": "near", "split": "tune"}
+{"question": "o estagiário tem direito a férias?", "kind": "near", "split": "tune"}
+{"question": "e quem tem direito?", "subject": "auxílio-creche", "kind": "near", "split": "tune"}
+{"question": "quando sai o décimo terceiro?", "kind": "far", "split": "tune"}
+{"question": "desconto em academia, tem?", "kind": "far", "split": "tune"}
+{"question": "posso levar meu cachorro para o escritório?", "kind": "far", "split": "tune"}
+{"question": "qual o horário de almoço?", "kind": "far", "split": "tune"}
+{"question": "como funciona a participação nos lucros?", "kind": "far", "split": "tune"}
+{"question": "recebo hora extra?", "kind": "far", "split": "tune"}
+{"question": "o que acontece se eu for demitido?", "kind": "far", "split": "tune"}
+{"question": "qual a base salarial de cada cargo?", "kind": "far", "split": "tune"}
+{"question": "tem creche no prédio?", "kind": "far", "split": "tune"}
+{"question": "como funciona o banco de horas?", "kind": "far", "split": "tune"}
+{"question": "quem é o presidente?", "kind": "far", "split": "tune"}
+{"question": "posso trabalhar em outro emprego?", "kind": "far", "split": "tune"}
+{"question": "tem festa de fim de ano?", "kind": "far", "split": "tune"}
+{"question": "e quando é pago?", "subject": "décimo terceiro", "kind": "far", "split": "tune"}
+{"question": "qual o cargo do Murilo Assunção?", "kind": "near", "split": "check"}
+{"question": "em quanto tempo o reembolso cai na conta?", "kind": "near", "split": "check"}
+{"question": "qual a operadora do plano de saúde?", "kind": "near", "split": "check"}
+{"question": "o vale-refeição é aceito em qual aplicativo?", "kind": "near", "split": "check"}
+{"question": "quantos dias de licença-casamento eu tenho?", "kind": "near", "split": "check"}
+{"question": "posso emendar férias com feriado na sexta?", "kind": "near", "split": "check"}
+{"question": "tem auxílio para óculos?", "kind": "near", "split": "check"}
+{"question": "o plano odontológico cobre implante?", "kind": "near", "split": "check"}
+{"question": "com que idade posso me aposentar pela previdência da empresa?", "kind": "near", "split": "check"}
+{"question": "quantos dias o estagiário trabalha em casa?", "kind": "near", "split": "check"}
+{"question": "qual a multa se eu perder o notebook?", "kind": "near", "split": "check"}
+{"question": "quem é o gerente de segurança da informação?", "kind": "near", "split": "check"}
+{"question": "quanto custa o plano de saúde por mês?", "kind": "near", "split": "check"}
+{"question": "quem é a Renata da contabilidade?", "kind": "near", "split": "check"}
+{"question": "a empresa paga mestrado no exterior?", "kind": "near", "split": "check"}
+{"question": "e se eu tiver gêmeos, muda o prazo?", "subject": "licença-maternidade", "kind": "near", "split": "check"}
+{"question": "como funciona o FGTS aqui?", "kind": "far", "split": "check"}
+{"question": "preciso bater ponto?", "kind": "far", "split": "check"}
+{"question": "tem adicional noturno?", "kind": "far", "split": "check"}
+{"question": "quando recebo o salário?", "kind": "far", "split": "check"}
+{"question": "com quem falo sobre assédio?", "kind": "far", "split": "check"}
+{"question": "tem estacionamento?", "kind": "far", "split": "check"}
+{"question": "como peço aumento?", "kind": "far", "split": "check"}
+{"question": "existe plano de carreira?", "kind": "far", "split": "check"}
+{"question": "o uniforme é obrigatório?", "kind": "far", "split": "check"}
+{"question": "quantos funcionários nós temos?", "kind": "far", "split": "check"}
+{"question": "posso doar sangue e faltar?", "kind": "far", "split": "check"}
+{"question": "como funciona o período de experiência?", "kind": "far", "split": "check"}
+{"question": "a empresa dá cesta de Natal?", "kind": "far", "split": "check"}
+{"question": "e ele é descontado do salário?", "subject": "vale-transporte", "kind": "far", "split": "check"}
+{"question": "qual o telefone do Sandro Pires?", "kind": "near", "split": "check2"}
+{"question": "quantos dias de férias eu ganho por ano?", "kind": "near", "split": "check2"}
+{"question": "o vale-alimentação pode ser em dinheiro?", "kind": "near", "split": "check2"}
+{"question": "qual o prazo para devolver o notebook quando eu sair?", "kind": "near", "split": "check2"}
+{"question": "quanto a empresa paga de auxílio-transporte?", "kind": "near", "split": "check2"}
+{"question": "quem aprova minhas férias?", "kind": "near", "split": "check2"}
+{"question": "em que cidade o Caio mora?", "kind": "near", "split": "check2"}
+{"question": "a empresa reembolsa consulta com psicólogo?", "kind": "near", "split": "check2"}
+{"question": "não pagam adicional de periculosidade?", "kind": "near", "split": "check2"}
+{"question": "nao tem bolsa para filho de funcionario?", "kind": "near", "split": "check2"}
+{"question": "como funciona a estabilidade depois de voltar da licença?", "kind": "near", "split": "check2"}
+{"question": "posso ser mandado embora por justa causa por atraso?", "kind": "far", "split": "check2"}
+{"question": "tem sala de jogos?", "kind": "far", "split": "check2"}
+{"question": "a empresa faz empréstimo consignado?", "kind": "far", "split": "check2"}
+{"question": "qual é o dissídio deste ano?", "kind": "far", "split": "check2"}
+{"question": "não tem refeitório?", "kind": "far", "split": "check2"}
+{"question": "o que é o PPR?", "kind": "far", "split": "check2"}
+{"question": "vocês dão presente de aniversário?", "kind": "far", "split": "check2"}

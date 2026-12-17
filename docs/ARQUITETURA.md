@@ -74,10 +74,12 @@ flowchart TB
   busca["Busca os 4 trechos mais próximos<br/>só dos grupos do perfil<br/>(embedding + pgvector)"]
   corte{"Algum passa do<br/>score mínimo?"}
   tipo{"Sobre a empresa,<br/>geral ou conversa?<br/>(modelo de chat)"}
-  nao["Responde que não encontrou<br/>sem resposta do modelo"]
+  ajuda["Explica em termos gerais<br/>e indica o RH<br/>(modelo de chat)"]
+  confere{"Traz dado, nome ou<br/>regra da empresa?"}
+  nao["Texto fixo:<br/>não encontrei, veja com o RH"]
+  serve{"Os trechos<br/>respondem?"}
   modelo["Responde com o contexto<br/>(modelo de chat, em streaming)"]
   geral["Conversa ou responde com<br/>conhecimento geral, sem fontes<br/>(modelo de chat, em streaming)"]
-  ajuda["Explica em termos gerais<br/>e indica o RH, sem inventar dados<br/><b>#55</b>"]
   citadas["Só as fontes citadas<br/><b>#56</b>"]
   mais["Pesquisa de novo<br/>se faltar informação<br/><b>#50</b>"]
   aud["Grava a auditoria<br/><b>#34</b>"]
@@ -88,10 +90,13 @@ flowchart TB
   ass -->|"não"| busca
   busca --> corte
   corte -->|"não"| tipo
-  tipo -->|"empresa, ou na dúvida"| nao --> fim
+  tipo -->|"empresa, ou na dúvida"| ajuda --> confere
+  confere -->|"sim"| nao --> fim
+  confere -->|"não"| fim
   tipo -->|"geral ou conversa"| geral --> fim
-  corte -->|"sim"| modelo --> fim
-  tipo -.->|"empresa"| ajuda -.-> fim
+  corte -->|"sim"| modelo --> serve
+  serve -->|"sim"| fim
+  serve -->|"não"| tipo
   modelo -.-> citadas -.-> fim
   modelo -.-> mais -.-> busca
   falta -.-> hit
@@ -103,12 +108,12 @@ flowchart TB
 
   classDef hoje fill:#d9f2e3,stroke:#1f7a4d,color:#10301f
   classDef plano fill:#ffe9cc,stroke:#c26a00,color:#4a2900,stroke-dasharray:5 4
-  class p,jwt,pii,ass,falta,busca,corte,tipo,nao,geral,modelo,fim hoje
-  class hit,aud,ajuda,citadas,mais plano
+  class p,jwt,pii,ass,falta,busca,corte,tipo,ajuda,confere,nao,serve,geral,modelo,fim hoje
+  class hit,aud,citadas,mais plano
 ```
 
 A busca roda antes da classificação: uma pergunta que parece geral ("quem é Fulana?") pode estar respondida num
-documento (ADR-0023). Quantas buscas a #50 vai permitir será decidido em ADR.
+documento (ADR-0023). Quem diz se os trechos respondem é o próprio modelo, na mesma chamada (ADR-0024). Quantas buscas a #50 vai permitir será decidido em ADR.
 
 Na ingestão, o ai-core confere o grupo, extrai o texto (Tika), mascara, divide por seção, gera os embeddings com
 a chave `ingestao` e grava no `vector_store` (SPEC §5.1).
@@ -168,7 +173,6 @@ flowchart LR
 | [#37](https://github.com/MarcosAAlbanoJunior/gateway-llm/issues/37) | Trace desde o navegador e link "ver trace" | web, BFF, collector | |
 | [#38](https://github.com/MarcosAAlbanoJunior/gateway-llm/issues/38) | Nada: o smoke passa a conferir a Fase 3 inteira | `infra/smoke.sh` | #33 a #37 |
 | [#46](https://github.com/MarcosAAlbanoJunior/gateway-llm/issues/46) | Logs num lugar só, pesquisáveis e ligados ao trace | infra, BFF, ai-core, Grafana | |
-| [#55](https://github.com/MarcosAAlbanoJunior/gateway-llm/issues/55) | Explicação geral e indicação do RH quando os documentos não respondem | ai-core, web | |
 | [#56](https://github.com/MarcosAAlbanoJunior/gateway-llm/issues/56) | Só as fontes que a resposta citou | ai-core, web | |
 | [#50](https://github.com/MarcosAAlbanoJunior/gateway-llm/issues/50) | Mais de uma busca por pergunta, quando preciso | ai-core | |
 | [#39](https://github.com/MarcosAAlbanoJunior/gateway-llm/issues/39) | Talvez o Langfuse, depois de um ADR | collector | #33 |

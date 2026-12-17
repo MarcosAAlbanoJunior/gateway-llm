@@ -68,6 +68,10 @@ class ChatHttpTest {
         ModeloDeChat modeloDuble() {
             return (perfil, instrucoes, pergunta, aoReceberTrecho) -> {
                 PERFIS_CHAMADOS.add(perfil);
+                if (pergunta.equals("Pergunta: oi?")) {
+                    aoReceberTrecho.accept("São trinta dias.");
+                    return new RespostaDoModelo("chat", new Uso(12, 3));
+                }
                 List.of("Olá", ", ", "mundo").forEach(aoReceberTrecho);
                 return new RespostaDoModelo("chat", new Uso(12, 3));
             };
@@ -156,14 +160,11 @@ class ChatHttpTest {
      * {@code traceId} muda a cada requisição: confere o formato e compara o resto.
      */
     @Test
-    void deveResponderNaoEncontreiSemChamarOModeloQuandoNaoHaTrecho() throws Exception {
-        int chamadasAntes = PERFIS_CHAMADOS.size();
-
+    void deveTrocarPeloTextoFixoAExplicacaoQueTrazUmPrazo() throws Exception {
         var eventos = EventosSse.ler(postarChat(TOKENS.comPapeis("analista"), "oi?").body());
 
         assertThat(eventos).extracting(EventosSse.Evento::nome).containsExactly("delta", "final");
-        assertThat(eventos.getFirst().dados()).contains("Não encontrei informação sobre isso nos documentos.");
-        assertThat(PERFIS_CHAMADOS).hasSize(chamadasAntes);
+        assertThat(eventos.getFirst().dados()).contains("Não encontrei isso nos documentos. O RH pode confirmar").doesNotContain("trinta");
     }
 
     @Test

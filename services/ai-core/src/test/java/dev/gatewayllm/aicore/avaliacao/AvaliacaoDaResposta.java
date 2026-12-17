@@ -56,7 +56,7 @@ class AvaliacaoDaResposta {
     private static final String MARCA = "@pergunta@";
     /** Diz que não sabe, ou que o contexto não trata disso. */
     private static final Pattern NAO_SEI = Pattern.compile(
-            "\\bnao (?:sei|sabe|sabemos|tenho|encontrei)\\b"
+            "sem_resposta|\\bnao (?:sei|sabe|sabemos|tenho|encontrei)\\b"
                     + "|\\bnao (?:\\w+ ){0,3}(?:mencion|menc|inform|especific|consta|trata|registr)");
     /** Nega em nome da empresa, o que um documento que não trata do assunto não permite. */
     private static final Pattern NEGA_PELA_EMPRESA = Pattern.compile(
@@ -97,7 +97,8 @@ class AvaliacaoDaResposta {
                 props, Integer.parseInt(System.getenv().getOrDefault("EMBEDDING_DIMENSION", "768")), ObservationRegistry.NOOP);
         double corte = Double.parseDouble(System.getenv("RAG_MIN_SCORE"));
         int repeticoes = Integer.parseInt(System.getenv().getOrDefault("EVAL_REPEAT", "10"));
-        String instrucoes = instrucoes();
+        String instrucoes = instrucoes("instrucoes");
+        String comSinal = instrucoes("instrucoes-com-sinal");
 
         var trechos = new ArrayList<AvaliacaoDaDivisao.Trecho>();
         for (var d : AvaliacaoDaDivisao.documentos().entrySet()) {
@@ -150,14 +151,15 @@ class AvaliacaoDaResposta {
                     if (caso.getValue().isEmpty() || (c.assunto() == null && forma.getValue() != null)) {
                         continue;
                     }
-                    String emUso = mensagem(caso.getValue(), instrucoes, c.assunto(), c.pergunta());
+                    Pedido pedido = pedido(caso.getValue(), instrucoes, comSinal, c.assunto(), c.pergunta());
+                    String emUso = pedido.mensagem();
                     String mensagem = forma.getValue() == null ? emUso
-                            : mensagem(caso.getValue(), instrucoes, null, MARCA)
+                            : pedido(caso.getValue(), instrucoes, comSinal, null, MARCA).mensagem()
                                     .replace("Pergunta: " + MARCA, forma.getValue().apply(c.assunto(), c.pergunta()));
                     if (forma.getValue() != null && mensagem.equals(emUso)) {
                         continue;
                     }
-                    var prompt = new Prompt(List.of(new SystemMessage(instrucoes), new UserMessage(mensagem)));
+                    var prompt = new Prompt(List.of(new SystemMessage(pedido.instrucoes()), new UserMessage(mensagem)));
                     var vistas = new TreeMap<String, Integer>();
                     // Também com temperatura 0: na GPU, o mesmo prompt nem sempre dá a mesma resposta.
                     for (int i = 0; i < repeticoes; i++) {
@@ -175,28 +177,30 @@ class AvaliacaoDaResposta {
         }
     }
 
-    /** A mensagem que o caso de uso monta para o modelo, com as fontes já achadas. */
-    private static String mensagem(List<Fonte> fontes, String instrucoes, String assunto, String pergunta) {
-        var recebida = new AtomicReference<String>();
+    record Pedido(String instrucoes, String mensagem) {}
+
+    /** O primeiro pedido que o caso de uso faz ao modelo, com as fontes já achadas. */
+    private static Pedido pedido(List<Fonte> fontes, String instrucoes, String comSinal, String assunto, String pergunta) {
+        var recebido = new AtomicReference<Pedido>();
         new Conversar(
                 (perfil, i, mensagem, aoReceber) -> {
-                    recebida.set(mensagem);
+                    recebido.compareAndSet(null, new Pedido(i, mensagem));
                     return new RespostaDoModelo("", new Uso(0, 0));
                 },
                 (perfil, p, grupos, topK) -> fontes,
                 (perfil, anteriores, p) -> Optional.ofNullable(assunto),
                 (perfil, p) -> TipoDaPergunta.EMPRESA,
-                new ParametrosDoRag(AvaliacaoDaDivisao.TOP_K, 0, "avaliacao", instrucoes, ""))
+                new ParametrosDoRag(AvaliacaoDaDivisao.TOP_K, 0, "avaliacao", instrucoes, "", comSinal, ""))
                 .executar(new Solicitante("avaliacao", Perfil.ANALISTA),
                         assunto == null ? List.of() : List.of(new Troca("a", "b")), pergunta, t -> {});
-        return recebida.get();
+        return recebido.get();
     }
 
     /** As instruções em uso, lidas como o ai-core as lê. */
-    private static String instrucoes() {
+    private static String instrucoes(String nome) {
         var ambiente = new StandardEnvironment();
         ConfigDataEnvironmentPostProcessor.applyTo(ambiente);
-        return Objects.requireNonNull(ambiente.getProperty("gateway.rag.instrucoes"));
+        return Objects.requireNonNull(ambiente.getProperty("gateway.rag." + nome));
     }
 
     static List<Caso> casos(String parte) throws IOException {

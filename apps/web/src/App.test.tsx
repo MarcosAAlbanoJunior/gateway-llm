@@ -109,20 +109,20 @@ describe('tela de chat', () => {
     expect(outro!.getAttribute('aria-expanded')).toBe('false');
   });
 
-  it('indica quando a resposta veio sem consulta ao modelo', async () => {
+  it('manda confirmar com o RH quando os documentos não respondem', async () => {
     const sse = respostaControlada();
     fetchFalso(sse.resposta);
     await renderizar();
 
     perguntar('qual o bônus dos gestores?');
-    sse.liberar('event:delta\ndata:{"text":"Não encontrei informação sobre isso nos documentos."}\n\n');
+    sse.liberar('event:delta\ndata:{"text":"É um valor pago por resultado."}\n\n');
     sse.liberar(`event:final\ndata:${JSON.stringify({
       traceId: 'a'.repeat(32), model: '', promptVersion: 'rag-v1', usage: { inputTokens: 0, outputTokens: 0 },
       sources: [], answeredWithoutModel: true, servedFromCache: false, subject: null, origin: 'not_found',
     })}\n\n`);
     sse.fechar();
 
-    expect(await screen.findByText(/sem consulta ao modelo/i)).toBeDefined();
+    expect(await screen.findByText('Não encontrei isso nos documentos. Confirme com o RH.')).toBeDefined();
     expect(screen.queryByRole('list', { name: 'Fontes' })).toBeNull();
   });
 
@@ -152,7 +152,7 @@ describe('tela de chat', () => {
     expect(await screen.findByText('Olá')).toBeDefined();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Perguntar' })).toHaveProperty('disabled', false));
     expect(screen.queryByRole('list', { name: 'Fontes' })).toBeNull();
-    expect(screen.queryByText(/sem consulta ao modelo/i)).toBeNull();
+    expect(screen.queryByText(/confirme com o RH/i)).toBeNull();
     expect(screen.queryByText(/conhecimento geral/i)).toBeNull();
   });
 

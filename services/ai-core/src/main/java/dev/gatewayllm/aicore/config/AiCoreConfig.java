@@ -85,7 +85,8 @@ class AiCoreConfig {
             ClassificadorDePergunta classificador,
             RagPropriedades rag) {
         return new Conversar(modelo, busca, assunto, classificador, new ParametrosDoRag(
-                rag.topK(), rag.scoreMinimo(), rag.versaoDoPrompt(), rag.instrucoes(), rag.instrucoesGerais()));
+                rag.topK(), rag.scoreMinimo(), rag.versaoDoPrompt(), rag.instrucoes(), rag.instrucoesGerais(),
+                rag.instrucoesComSinal(), rag.instrucoesSemBase()));
     }
 
     @Bean

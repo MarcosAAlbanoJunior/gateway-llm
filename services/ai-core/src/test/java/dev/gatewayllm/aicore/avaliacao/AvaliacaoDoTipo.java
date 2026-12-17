@@ -63,7 +63,9 @@ class AvaliacaoDoTipo {
         var parametros = new ParametrosDoRag(
                 AvaliacaoDaDivisao.TOP_K, Double.parseDouble(System.getenv("RAG_MIN_SCORE")), "avaliacao",
                 ambiente.getRequiredProperty("gateway.rag.instrucoes"),
-                ambiente.getRequiredProperty("gateway.rag.instrucoes-gerais"));
+                ambiente.getRequiredProperty("gateway.rag.instrucoes-gerais"),
+                ambiente.getRequiredProperty("gateway.rag.instrucoes-com-sinal"),
+                ambiente.getRequiredProperty("gateway.rag.instrucoes-sem-base"));
         int repeticoes = Integer.parseInt(System.getenv().getOrDefault("EVAL_REPEAT", "3"));
 
         Map<String, Map<String, Integer>> contagem = new TreeMap<>();

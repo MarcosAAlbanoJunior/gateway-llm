@@ -14,8 +14,6 @@ interface Troca {
   erro?: string;
   /** Trechos de documento usados na resposta, do evento final. */
   fontes?: Fonte[];
-  /** A resposta saiu sem consulta ao modelo (nenhum trecho passou do score mínimo). */
-  semModelo?: boolean;
   origem?: Origem;
   /** O que o ai-core tirou da conversa para entender a pergunta. */
   assunto?: string | null;
@@ -93,7 +91,6 @@ export default function App({ navegar = (url) => window.location.assign(url) }: 
       atualizar(id, () => ({
         estado: 'pronta',
         fontes: final.sources,
-        semModelo: final.answeredWithoutModel,
         origem: final.origin,
         assunto: final.subject,
       }));
@@ -168,7 +165,7 @@ export default function App({ navegar = (url) => window.location.assign(url) }: 
                 {t.resposta && <p className="balao balao-resposta">{t.resposta}</p>}
                 {t.fontes && t.fontes.length > 0 && <Fontes fontes={t.fontes} />}
                 {t.origem === 'general' && <p className="origem">Conhecimento geral, não é regra da empresa.</p>}
-                {t.semModelo && <p className="sem-modelo">Resposta sem consulta ao modelo.</p>}
+                {t.origem === 'not_found' && <p className="origem">Não encontrei isso nos documentos. Confirme com o RH.</p>}
                 {t.estado === 'respondendo' && !t.resposta && (
                   <p className="balao balao-resposta digitando" aria-label="respondendo">
                     <span />

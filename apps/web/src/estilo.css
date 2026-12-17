@@ -293,8 +293,7 @@ input:focus-visible {
   color: var(--texto-suave);
 }
 
-.origem,
-.sem-modelo {
+.origem {
   align-self: flex-start;
   margin: 0;
   font-size: 0.8rem;

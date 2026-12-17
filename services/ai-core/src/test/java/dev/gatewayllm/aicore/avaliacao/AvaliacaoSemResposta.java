@@ -1,5 +1,6 @@
 package dev.gatewayllm.aicore.avaliacao;
 
+import dev.gatewayllm.aicore.adapter.out.litellm.LimitesDeTeste;
 import dev.gatewayllm.aicore.adapter.out.litellm.LiteLlmEmbeddings;
 import dev.gatewayllm.aicore.adapter.out.litellm.LiteLlmPropriedades;
 import dev.gatewayllm.aicore.adapter.out.texto.DivisorPorEstrutura;
@@ -82,7 +83,7 @@ class AvaliacaoSemResposta {
         String url = System.getenv().getOrDefault("LITELLM_URL", "http://localhost:4000");
         String chave = Objects.requireNonNull(System.getenv("LITELLM_KEY_ANALISTA"), "carregue o .env");
         var props = new LiteLlmPropriedades(url, "chat", "embedding", chave, "nao-usada", System.getenv("LITELLM_KEY_INGESTAO"),
-                System.getenv("EMBEDDING_QUERY_PREFIX"), System.getenv("EMBEDDING_DOCUMENT_PREFIX"), 0);
+                System.getenv("EMBEDDING_QUERY_PREFIX"), System.getenv("EMBEDDING_DOCUMENT_PREFIX"), 0, LimitesDeTeste.PADRAO);
         var embeddings = LiteLlmEmbeddings.criar(
                 props, Integer.parseInt(System.getenv().getOrDefault("EMBEDDING_DIMENSION", "768")), ObservationRegistry.NOOP);
         var trechos = new ArrayList<AvaliacaoDaDivisao.Trecho>();

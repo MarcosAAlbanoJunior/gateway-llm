@@ -1,6 +1,7 @@
 package dev.gatewayllm.aicore.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import dev.gatewayllm.aicore.domain.Fonte;
 import dev.gatewayllm.aicore.domain.GrupoDeAcesso;
@@ -88,6 +89,18 @@ class PesquisaTest {
 
         assertThat(pesquisa.ampliada(pesquisa.primeira())).isEqualTo(achados);
         assertThat(pesquisa.cortada()).isTrue();
+    }
+
+    @Test
+    void naSegundaBuscaOModeloForaDoArInterrompeAPergunta() {
+        var foraDoAr = new ModeloFalhouException("HTTP 500", true) {};
+        BuscaDeTrechos busca = (perfil, pergunta, dosGrupos, documento, limite) -> {
+            throw foraDoAr;
+        };
+        var pesquisa = new Pesquisa(busca, Perfil.ANALISTA, "p",
+                new ParametrosDoRag(4, 0.3, "v", "", "", "", "", limites(2, 12)), agora, () -> agora);
+
+        assertThatThrownBy(() -> pesquisa.ampliada(List.of(trecho("manual", 0, 0.6)))).isSameAs(foraDoAr);
     }
 
     @Test

@@ -1,5 +1,6 @@
 package dev.gatewayllm.aicore.adapter.out.litellm;
 
+import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
@@ -24,7 +25,19 @@ public record LiteLlmPropriedades(
         String chaveIngestao,
         String prefixoDaPergunta,
         String prefixoDoTrecho,
-        double temperaturaDaResposta) {
+        double temperaturaDaResposta,
+        Limites limites) {
+
+    /**
+     * Até onde esperar o modelo (ADR-0027). Cobrem a carga dele na memória, também na CPU. A ingestão não os usa.
+     *
+     * @param tempoDoEmbedding de cada tentativa de embedding da pergunta
+     * @param tentativasDoEmbedding quantas vezes repetir o embedding da pergunta depois de uma falha
+     * @param tempoAteOPrimeiroTexto do pedido da resposta até o primeiro trecho de texto, somadas as novas tentativas
+     * @param tentativasDaResposta quantas vezes repetir o pedido da resposta que falhou antes de começar
+     */
+    public record Limites(
+            Duration tempoDoEmbedding, int tentativasDoEmbedding, Duration tempoAteOPrimeiroTexto, int tentativasDaResposta) {}
 
     /** URL da API compatível com OpenAI. */
     String urlDaApi() {

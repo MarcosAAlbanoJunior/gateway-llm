@@ -63,7 +63,7 @@ class LiteLlmAssuntoDaPerguntaTest {
 
     private Optional<String> queFalta(Perfil perfil, List<Troca> conversa, String pergunta) {
         String url = "http://127.0.0.1:" + servidor.getAddress().getPort();
-        var props = new LiteLlmPropriedades(url, "chat", "embedding", "sk-analista", "sk-gestor", "sk-ingestao", "", "", 0);
+        var props = new LiteLlmPropriedades(url, "chat", "embedding", "sk-analista", "sk-gestor", "sk-ingestao", "", "", 0, LimitesDeTeste.PADRAO);
         return LiteLlmAssuntoDaPergunta.criar(props, ObservationRegistry.NOOP, () -> Map.of("traceparent", "00-t-s-01"))
                 .queFalta(perfil, conversa, pergunta);
     }

@@ -147,7 +147,7 @@ Os desenhos, com o que já existe e o que cada issue acrescenta, estão em [`ARQ
 1. O usuário pergunta no `web`, que manda junto as últimas trocas da conversa. O `bff` chama `POST /chat` no `ai-core` com o access token.
 2. O `ai-core`:
    1. Valida o token e resolve o perfil e os grupos.
-   2. Mascara PII na pergunta e na conversa. Se houver conversa, pede ao modelo o assunto que falta na pergunta, com a chave do perfil, e o põe na frente dela para a busca (ADR-0021). Se essa chamada falhar, a pergunta segue como veio.
+   2. Mascara PII na pergunta e na conversa. Se houver conversa, pede ao modelo o assunto que falta na pergunta, com a chave do perfil, e o põe na frente dela para a busca (ADR-0021). Se essa chamada falhar, a pergunta segue como veio, a não ser que o modelo esteja fora do ar: aí a pergunta para na primeira chamada que falha, qualquer que seja, e a tela mostra o erro (ADR-0027).
    3. Consulta o cache semântico com a pergunta já entendida (perfil, `prompt_version`, modelos e similaridade acima do limiar). Num acerto, devolve a resposta e as fontes guardadas, com `servedFromCache: true`, grava a auditoria e encerra.
    4. Busca os chunks mais próximos **filtrando pelos grupos do perfil** (o filtro vai na própria query do banco).
       Se a pergunta for ampla (lista, resumo, comparação), ou se os trechos não responderem, uma segunda busca traz inteiro o documento que mais casou com ela, com o mesmo filtro e dentro dos limites do ADR-0026. Se nem o documento inteiro responder à pergunta ampla, o modelo tenta ainda só com os trechos da primeira busca.

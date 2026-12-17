@@ -1,6 +1,7 @@
 package dev.gatewayllm.aicore.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import dev.gatewayllm.aicore.domain.Fonte;
 import dev.gatewayllm.aicore.domain.GrupoDeAcesso;
@@ -481,6 +482,42 @@ class ConversarTest {
         assertThat(busca.perguntaRecebida).isEqualTo("e em 2028?");
         assertThat(resultado.fontes()).containsExactly(BONUS);
         assertThat(resultado.assunto()).isEmpty();
+    }
+
+    private static final ModeloFalhouException FORA_DO_AR = new ModeloFalhouException("HTTP 500", true) {};
+    private static final ModeloFalhouException DEMOROU = new ModeloFalhouException("tempo esgotado", false) {};
+
+    /** As próximas chamadas só fariam o usuário esperar de novo (ADR-0027). */
+    @Test
+    void comOModeloForaDoArDevePararNaPrimeiraChamadaQueFalha() {
+        var busca = new BuscaFake(BONUS);
+        AssuntoDaPergunta semAssunto = (perfil, anteriores, pergunta) -> {
+            throw FORA_DO_AR;
+        };
+        assertThatThrownBy(() -> conversar(new ModeloFake("ok"), busca, semAssunto)
+                .executar(new Solicitante("s", Perfil.GESTOR), CONVERSA, "e em 2028?", t -> {})).isSameAs(FORA_DO_AR);
+        assertThat(busca.perguntaRecebida).isNull();
+
+        var modelo = new ModeloFake("ok [1]");
+        AlcanceDaPergunta semAlcance = (perfil, pergunta) -> {
+            throw FORA_DO_AR;
+        };
+        assertThatThrownBy(() -> pesquisar(modelo, new BuscaFake(BONUS), semAlcance, new ArrayList<>())).isSameAs(FORA_DO_AR);
+        ClassificadorDePergunta semTipo = (perfil, pergunta) -> {
+            throw FORA_DO_AR;
+        };
+        assertThatThrownBy(() -> perguntar(modelo, new BuscaFake(), semTipo, "quem foi Isaac Newton?")).isSameAs(FORA_DO_AR);
+        assertThat(modelo.perguntaRecebida).isNull();
+    }
+
+    @Test
+    void quandoAProcuraDoAssuntoDemoraDeveSeguirPorqueOModeloPodeEstarCarregando() {
+        AssuntoDaPergunta lento = (perfil, anteriores, pergunta) -> {
+            throw DEMOROU;
+        };
+
+        assertThat(conversar(new ModeloFake("ok"), new BuscaFake(BONUS), lento)
+                .executar(new Solicitante("s", Perfil.GESTOR), CONVERSA, "e em 2028?", t -> {}).fontes()).containsExactly(BONUS);
     }
 
     @Test

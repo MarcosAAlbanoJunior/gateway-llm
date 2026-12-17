@@ -2,6 +2,7 @@ package dev.gatewayllm.aicore.avaliacao;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.gatewayllm.aicore.adapter.out.litellm.LimitesDeTeste;
 import dev.gatewayllm.aicore.adapter.out.litellm.LiteLlmEmbeddings;
 import dev.gatewayllm.aicore.adapter.out.litellm.LiteLlmPropriedades;
 import dev.gatewayllm.aicore.adapter.out.texto.DivisorPorEstrutura;
@@ -62,7 +63,7 @@ class AvaliacaoDaDivisao {
                                 System.getenv().getOrDefault("LITELLM_URL", "http://localhost:4000"),
                                 "chat", "embedding", chave, "nao-usada", chave,
                                 obrigatoria("EMBEDDING_QUERY_PREFIX"),
-                                obrigatoria("EMBEDDING_DOCUMENT_PREFIX"), 0),
+                                obrigatoria("EMBEDDING_DOCUMENT_PREFIX"), 0, LimitesDeTeste.PADRAO),
                         Integer.parseInt(System.getenv().getOrDefault("EMBEDDING_DIMENSION", "768")), ObservationRegistry.NOOP);
         EmbeddingModel embeddings = modelos.daIngestao();
         Map<String, String> documentos = documentos();

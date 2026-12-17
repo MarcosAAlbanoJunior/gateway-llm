@@ -62,7 +62,7 @@ class LiteLlmModeloDeChatTest {
 
     private LiteLlmModeloDeChat adapter() {
         String url = "http://127.0.0.1:" + servidor.getAddress().getPort();
-        return LiteLlmModeloDeChat.criar(new LiteLlmPropriedades(url, "chat", "embedding", "sk-analista", "sk-gestor", "sk-ingestao", "", "", 0.3), ObservationRegistry.NOOP, Map::of);
+        return LiteLlmModeloDeChat.criar(new LiteLlmPropriedades(url, "chat", "embedding", "sk-analista", "sk-gestor", "sk-ingestao", "", "", 0.3, LimitesDeTeste.PADRAO), ObservationRegistry.NOOP, Map::of);
     }
 
     @Test

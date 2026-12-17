@@ -2,6 +2,7 @@ package dev.gatewayllm.aicore.avaliacao;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.gatewayllm.aicore.adapter.out.litellm.LimitesDeTeste;
 import dev.gatewayllm.aicore.adapter.out.litellm.LiteLlmAssuntoDaPergunta;
 import dev.gatewayllm.aicore.adapter.out.litellm.LiteLlmEmbeddings;
 import dev.gatewayllm.aicore.adapter.out.litellm.LiteLlmPropriedades;
@@ -79,7 +80,7 @@ class AvaliacaoDaContinuacao {
         var props = new LiteLlmPropriedades(url, "chat", "embedding", chave, "nao-usada",
                 System.getenv("LITELLM_KEY_INGESTAO"),
                 Objects.requireNonNull(System.getenv("EMBEDDING_QUERY_PREFIX")),
-                Objects.requireNonNull(System.getenv("EMBEDDING_DOCUMENT_PREFIX")), 0);
+                Objects.requireNonNull(System.getenv("EMBEDDING_DOCUMENT_PREFIX")), 0, LimitesDeTeste.PADRAO);
         var embeddings = LiteLlmEmbeddings.criar(
                 props, Integer.parseInt(System.getenv().getOrDefault("EMBEDDING_DIMENSION", "768")), ObservationRegistry.NOOP);
         AssuntoDaPergunta emUso = LiteLlmAssuntoDaPergunta.criar(props, ObservationRegistry.NOOP, Map::of);

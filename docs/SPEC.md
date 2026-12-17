@@ -97,7 +97,7 @@ Os desenhos, com o que já existe e o que cada issue acrescenta, estão em [`ARQ
 
 **web**
 - Tela de chat com streaming da resposta.
-- Painel de **fontes** em cada resposta: documento, trecho, score e link "ver trace".
+- Painel de **fontes** nas respostas tiradas dos documentos, só com os trechos citados: documento, trecho, score e link "ver trace".
 - Tela de upload de documentos; o seletor de grupo mostra só os grupos do perfil (conveniência, não controle).
 - Sem token: a sessão é um cookie `httpOnly` gerido pelo BFF.
 
@@ -152,7 +152,7 @@ Os desenhos, com o que já existe e o que cada issue acrescenta, estão em [`ARQ
    4. Busca os chunks mais próximos **filtrando pelos grupos do perfil** (o filtro vai na própria query do banco).
    5. Se nenhum trecho passar do score mínimo, ou se o modelo disser no passo 7 que eles não respondem, pede ao modelo o tipo da pergunta (ADR-0023). Geral ou conversa: o modelo responde com o que sabe, com a conversa recente mascarada, sem fontes. Sobre a empresa, ou se a classificação falhar: o modelo explica o assunto em termos gerais e indica o RH, sem ver os trechos. Antes de mostrar, o `ai-core` confere a explicação: se ela trouxer número, data, lei, nome próprio ou afirmação sobre a empresa, sai um texto fixo no lugar (ADR-0024).
    6. Monta o prompt: responder apenas com base no contexto, citar as fontes e dizer que não sabe quando o contexto não for suficiente. O assunto da conversa, se houver, vai numa linha própria antes da pergunta.
-   7. Chama o modelo via LiteLLM com streaming, com a chave do perfil e temperatura 0 (ADR-0022). Se os trechos não respondem, o modelo escreve só um sinal, que o `ai-core` não mostra. Na pergunta na negativa ("não tem…?"), ele lê a resposta inteira antes de mostrar, para achar o "não sei" (ADR-0024).
+   7. Chama o modelo via LiteLLM com streaming, com a chave do perfil e temperatura 0 (ADR-0022). Se os trechos não respondem, o modelo escreve só um sinal, que o `ai-core` não mostra. Na pergunta na negativa ("não tem…?"), ele lê a resposta inteira antes de mostrar, para achar o "não sei" (ADR-0024). As citações são renumeradas na ordem em que aparecem, e as que apontam para uma fonte inexistente saem do texto (ADR-0025).
    8. Grava a resposta no cache e a auditoria da requisição.
 3. A resposta chega ao front em streaming, seguida de um evento final com as fontes e o `trace_id`.
 
@@ -195,13 +195,15 @@ Evento final do stream:
 }
 ```
 
+`sources` traz só os trechos que a resposta citou, na ordem dos números do texto: o primeiro é o `[1]`. Se ela não citou nenhum, vai o trecho mais parecido com ela (ADR-0025).
+
 `subject` é o assunto tirado da conversa para entender a pergunta (`"auxílio-creche"`), ou `null` se ela foi usada como veio. `usage` e `answeredWithoutModel` falam só da resposta mostrada (com o texto fixo, `answeredWithoutModel` é `true`, `model` vem vazio e `usage`, zerado); as chamadas que acham o assunto e o tipo da pergunta, e a tentativa de responder pelos documentos, não entram neles.
 
 `origin` diz de onde veio a resposta (ADR-0023), e a tela o mostra ao usuário:
 
 | `origin` | Quando | Na tela |
 |---|---|---|
-| `documents` | Os trechos achados respondem | As fontes |
+| `documents` | Os trechos achados respondem | "Com base nos documentos", com as fontes |
 | `general` | Pergunta geral, respondida com o que o modelo sabe | "Conhecimento geral, não é regra da empresa." |
 | `conversation` | Cumprimento, agradecimento ou pergunta sobre o assistente | Nada |
 | `not_found` | Pergunta sobre a empresa que os documentos não respondem | "Não encontrei isso nos documentos. Confirme com o RH.", igual para todos os perfis |

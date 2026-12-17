@@ -54,6 +54,10 @@ Antes de mudar algo, leia `docs/SPEC.md` (o quê e o roteiro por fases) e o índ
   `eval/unanswered.jsonl` e as perguntas com resposta de `eval/answers.jsonl` pelo fluxo inteiro. `#comparar` compara
   as formas de saber que os trechos não respondem. Rode ao mudar o `CHAT_MODEL`, as instruções de `prompt-rag.yml` ou
   `ExplicacaoSemBase`. Leia as explicações na saída de erro: a conferência não pega toda afirmação inventada.
+- Avaliação das citações (ADR-0025): com o compose de pé, em `services/ai-core`,
+  `(set -a; . ../../.env; set +a; EVAL_SPLIT=dataset ./mvnw -q test -Dtest=AvaliacaoDasCitacoes)` conta as respostas
+  sem citação, com citação inexistente e com o trecho certo na tela. `EVAL_SPLIT=dataset` usa o `eval/dataset.jsonl`;
+  as outras partes, o `eval/answers.jsonl`. Rode ao mudar o `CHAT_MODEL`, as instruções do RAG ou a montagem do contexto.
 - Texto com acento que o código usa não vai em `.properties`, que o Spring Boot lê em ISO-8859-1. As instruções do
   RAG e a versão do prompt ficam em `services/ai-core/src/main/resources/prompt-rag.yml`.
 - Schema do banco `aicore`: migrações do Flyway em `services/ai-core/src/main/resources/db/migration`

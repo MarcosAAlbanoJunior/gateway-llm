@@ -255,6 +255,7 @@ input:focus-visible {
   font-weight: 600;
 }
 
+.fonte-numero,
 .fonte-trecho {
   color: var(--texto-suave);
 }

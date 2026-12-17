@@ -15,7 +15,8 @@ final class FiltroDoSinal implements Consumer<String> {
 
     private static final String SINAL = "sem_resposta";
     private static final List<String> COMECOS_DE_RECUSA =
-            List.of(SINAL, "nao ", "nao,", "o contexto", "o documento", "os documentos", "infelizmente", "desculp");
+            List.of(SINAL, "nao ", "nao,", "o contexto", "o documento", "os documentos", "infelizmente", "desculp",
+                    "sinto muito", "lament");
     private static final Pattern ANTES_DA_PRIMEIRA_LETRA = Pattern.compile("^[^\\p{L}]+");
     /** Sobre o texto sem acentos e em minúsculas. "Não há carência" nega, mas responde. */
     private static final Pattern RECUSA = Pattern.compile("\\b" + SINAL + "\\b"

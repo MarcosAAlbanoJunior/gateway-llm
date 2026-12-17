@@ -8,6 +8,7 @@ export interface EventoFinal {
   model: string;
   promptVersion: string;
   usage: { inputTokens: number; outputTokens: number };
+  /** Só os trechos citados, na ordem dos números da resposta: o primeiro é o [1] (ADR-0025). */
   sources: Fonte[];
   answeredWithoutModel: boolean;
   servedFromCache: boolean;
@@ -34,7 +35,7 @@ export const MAXIMO_DE_TROCAS = 3;
 export const MAXIMO_POR_PERGUNTA = 500;
 export const MAXIMO_POR_RESPOSTA = 2000;
 
-/** Trecho de documento usado na resposta. */
+/** Trecho de documento que sustenta a resposta. */
 export interface Fonte {
   documentId: string;
   title: string;

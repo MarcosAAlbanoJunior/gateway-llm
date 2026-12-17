@@ -49,6 +49,7 @@ class FiltroDoSinalTest {
     @Test
     void deveSegurarOQueComecaComoRecusaMesmoSemSegurarTudo() {
         assertThat(respondeu(false, "**SEM", "_RESPOSTA**")).isFalse();
+        assertThat(respondeu(false, "Sinto muito,", " não encontrei essa informação.")).isFalse();
         assertThat(respondeu(false, "O con", "texto não trata disso.", " SEM_RESPOSTA")).isFalse();
         assertThat(entregues).isEmpty();
     }

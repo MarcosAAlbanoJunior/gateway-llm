@@ -150,7 +150,7 @@ class ChatHttpTest {
         var eventos = EventosSse.ler(resposta.body());
         assertThat(eventos).extracting(EventosSse.Evento::nome).containsExactly("delta", "delta", "delta", "final");
         assertThat(eventos.subList(0, 3)).extracting(EventosSse.Evento::dados).containsExactly(
-                "{\"text\":\"Olá\"}", "{\"text\":\", \"}", "{\"text\":\"mundo\"}");
+                "{\"text\":\"Olá\"}", "{\"text\":\",\"}", "{\"text\":\" mundo\"}");
         assertThat(PERFIS_CHAMADOS).contains(Perfil.ANALISTA);
     }
 

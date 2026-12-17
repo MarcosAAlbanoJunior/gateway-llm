@@ -14,7 +14,7 @@ import java.util.regex.Pattern;
 
 /**
  * Caso de uso do chat com RAG (§5.2): mascara a pergunta, busca os trechos que os grupos do perfil
- * permitem e responde com os que passam do score mínimo como contexto, devolvendo as fontes. Sem
+ * permitem e responde com os que passam do score mínimo como contexto, devolvendo os citados. Sem
  * trecho que responda, o tipo da pergunta decide (ADR-0023): a geral e a conversa o modelo responde com o que
  * sabe; a da empresa recebe uma explicação em termos gerais, conferida antes de sair (ADR-0024).
  *
@@ -64,18 +64,20 @@ public final class Conversar {
         var perfil = solicitante.perfil();
         Optional<String> assunto = assuntoQueFalta(perfil, conversa, mascarada);
         String buscada = assunto.map(a -> a + ": " + mascarada).orElse(mascarada);
-        List<Fonte> fontes = busca.buscar(perfil, buscada, perfil.gruposDeAcesso(), parametros.topK()).stream()
-                .filter(f -> f.score() >= parametros.scoreMinimo())
-                .toList();
-        Optional<RespostaDoModelo> resposta = fontes.isEmpty()
-                ? Optional.empty()
-                : pelosDocumentos(perfil, mascarada, comContexto(fontes, assunto, mascarada), aoReceberTrecho);
-        if (resposta.isEmpty()) {
-            return semResposta(perfil, conversa, mascarada, buscada, assunto, aoReceberTrecho);
+        List<Fonte> recuperados = busca.buscar(perfil, buscada, perfil.gruposDeAcesso(), parametros.topK());
+        List<Fonte> contexto = recuperados.stream().filter(f -> f.score() >= parametros.scoreMinimo()).toList();
+        if (!contexto.isEmpty()) {
+            var citacoes = new FiltroDeCitacoes(aoReceberTrecho, contexto);
+            Optional<RespostaDoModelo> resposta =
+                    pelosDocumentos(perfil, mascarada, comContexto(contexto, assunto, mascarada), citacoes);
+            List<Fonte> citadas = resposta.isPresent() ? citacoes.citadas() : List.of();
+            if (!citadas.isEmpty()) {
+                return new ResultadoDaConversa(
+                        resposta.get().modelo(), parametros.versaoDoPrompt(), resposta.get().uso(), citadas, recuperados,
+                        false, false, assunto, OrigemDaResposta.DOCUMENTOS);
+            }
         }
-        return new ResultadoDaConversa(
-                resposta.get().modelo(), parametros.versaoDoPrompt(), resposta.get().uso(), fontes, false, false, assunto,
-                OrigemDaResposta.DOCUMENTOS);
+        return semResposta(perfil, conversa, mascarada, buscada, recuperados, assunto, aoReceberTrecho);
     }
 
     /** Vazio quando os trechos não respondem à pergunta; nesse caso, nada foi entregue (ADR-0024). */
@@ -93,22 +95,23 @@ public final class Conversar {
             List<Troca> conversa,
             String pergunta,
             String perguntaComAssunto,
+            List<Fonte> recuperados,
             Optional<String> assunto,
             Consumer<String> aoReceberTrecho) {
         TipoDaPergunta tipo = tipoDe(perfil, perguntaComAssunto);
         if (tipo == TipoDaPergunta.EMPRESA) {
-            return semBase(perfil, pergunta, assunto, aoReceberTrecho);
+            return semBase(perfil, pergunta, recuperados, assunto, aoReceberTrecho);
         }
         RespostaDoModelo resposta =
                 modelo.responder(perfil, parametros.instrucoesGerais(), comConversa(conversa, pergunta), aoReceberTrecho);
         return new ResultadoDaConversa(
-                resposta.modelo(), parametros.versaoDoPrompt(), resposta.uso(), List.of(), false, false, assunto,
+                resposta.modelo(), parametros.versaoDoPrompt(), resposta.uso(), List.of(), recuperados, false, false, assunto,
                 tipo == TipoDaPergunta.GERAL ? OrigemDaResposta.GERAL : OrigemDaResposta.CONVERSA);
     }
 
     /** Confere a explicação inteira antes de entregar: não pode trazer dado da memória do modelo nem regra da empresa (ADR-0024). */
     private ResultadoDaConversa semBase(
-            Perfil perfil, String pergunta, Optional<String> assunto, Consumer<String> aoReceberTrecho) {
+            Perfil perfil, String pergunta, List<Fonte> recuperados, Optional<String> assunto, Consumer<String> aoReceberTrecho) {
         var texto = new StringBuilder();
         try {
             RespostaDoModelo resposta =
@@ -116,7 +119,7 @@ public final class Conversar {
             if (ExplicacaoSemBase.podeSair(texto.toString(), assunto.map(a -> pergunta + "\n" + a).orElse(pergunta))) {
                 aoReceberTrecho.accept(texto.toString());
                 return new ResultadoDaConversa(
-                        resposta.modelo(), parametros.versaoDoPrompt(), resposta.uso(), List.of(), false, false, assunto,
+                        resposta.modelo(), parametros.versaoDoPrompt(), resposta.uso(), List.of(), recuperados, false, false, assunto,
                         OrigemDaResposta.NAO_ENCONTRADA);
             }
         } catch (RuntimeException e) {
@@ -125,7 +128,7 @@ public final class Conversar {
         aoReceberTrecho.accept(NAO_ENCONTREI);
         // O texto fixo não é de nenhum modelo: model vazio e uso zerado.
         return new ResultadoDaConversa(
-                "", parametros.versaoDoPrompt(), new Uso(0, 0), List.of(), true, false, assunto, OrigemDaResposta.NAO_ENCONTRADA);
+                "", parametros.versaoDoPrompt(), new Uso(0, 0), List.of(), recuperados, true, false, assunto, OrigemDaResposta.NAO_ENCONTRADA);
     }
 
     private TipoDaPergunta tipoDe(Perfil perfil, String pergunta) {

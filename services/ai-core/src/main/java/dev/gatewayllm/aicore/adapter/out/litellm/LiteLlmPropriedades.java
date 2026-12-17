@@ -12,6 +12,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param chaveIngestao chave dos embeddings dos trechos na ingestão
  * @param prefixoDaPergunta o que o modelo de embedding espera antes da pergunta; vazio se nada (ADR-0018)
  * @param prefixoDoTrecho o mesmo, antes de cada trecho de documento
+ * @param temperaturaDaResposta de {@code CHAT_TEMPERATURE}; não vale para achar o assunto, que usa sempre 0
  */
 @ConfigurationProperties("gateway.litellm")
 public record LiteLlmPropriedades(
@@ -22,7 +23,8 @@ public record LiteLlmPropriedades(
         String chaveGestor,
         String chaveIngestao,
         String prefixoDaPergunta,
-        String prefixoDoTrecho) {
+        String prefixoDoTrecho,
+        double temperaturaDaResposta) {
 
     /** URL da API compatível com OpenAI. */
     String urlDaApi() {

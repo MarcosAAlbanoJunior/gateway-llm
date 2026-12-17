@@ -11,7 +11,7 @@ export interface EventoFinal {
   sources: Fonte[];
   answeredWithoutModel: boolean;
   servedFromCache: boolean;
-  /** Assunto da conversa posto na pergunta para entendê-la; nulo se ela foi usada como veio (ADR-0020). */
+  /** Assunto da conversa posto na pergunta para entendê-la; nulo se ela foi usada como veio (ADR-0021). */
   subject: string | null;
 }
 

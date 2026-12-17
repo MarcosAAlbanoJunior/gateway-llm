@@ -75,6 +75,8 @@ flowchart TB
   corte{"Algum passa do<br/>score mínimo?"}
   nao["Responde que não encontrou<br/>sem chamar o modelo"]
   modelo["Responde com o contexto<br/>(modelo de chat, em streaming)"]
+  geral["Conversa e conhecimento geral,<br/>sem criar regra da empresa<br/><b>#49</b>"]
+  mais["Pesquisa de novo<br/>se faltar informação<br/><b>#50</b>"]
   aud["Grava a auditoria<br/><b>#34</b>"]
   fim(["Evento final: fontes, assunto e traceId"])
 
@@ -84,6 +86,8 @@ flowchart TB
   busca --> corte
   corte -->|"não"| nao --> fim
   corte -->|"sim"| modelo --> fim
+  corte -.->|"não"| geral -.-> fim
+  modelo -.-> mais -.-> busca
   falta -.-> hit
   ass -.->|"não"| hit
   hit -.->|"não achou"| busca
@@ -94,8 +98,11 @@ flowchart TB
   classDef hoje fill:#d9f2e3,stroke:#1f7a4d,color:#10301f
   classDef plano fill:#ffe9cc,stroke:#c26a00,color:#4a2900,stroke-dasharray:5 4
   class p,jwt,pii,ass,falta,busca,corte,nao,modelo,fim hoje
-  class hit,aud plano
+  class hit,aud,geral,mais plano
 ```
+
+A #49 troca o "não encontrou" por uma resposta útil, dita como conhecimento geral. Como o chat vai distinguir a
+pergunta sobre a empresa da pergunta geral, e quantas buscas a #50 vai permitir, será decidido em ADR.
 
 Na ingestão, o ai-core confere o grupo, extrai o texto (Tika), mascara, divide por seção, gera os embeddings com
 a chave `ingestao` e grava no `vector_store` (SPEC §5.1).
@@ -158,6 +165,8 @@ flowchart LR
 | [#37](https://github.com/MarcosAAlbanoJunior/gateway-llm/issues/37) | Trace desde o navegador e link "ver trace" | web, BFF, collector | |
 | [#38](https://github.com/MarcosAAlbanoJunior/gateway-llm/issues/38) | Nada: o smoke passa a conferir a Fase 3 inteira | `infra/smoke.sh` | #33 a #37 |
 | [#46](https://github.com/MarcosAAlbanoJunior/gateway-llm/issues/46) | Logs num lugar só, pesquisáveis e ligados ao trace | infra, BFF, ai-core, Grafana | #43 |
+| [#49](https://github.com/MarcosAAlbanoJunior/gateway-llm/issues/49) | Conversa e conhecimento geral, com o RAG como base | ai-core, web | #48 |
+| [#50](https://github.com/MarcosAAlbanoJunior/gateway-llm/issues/50) | Mais de uma busca por pergunta, quando preciso | ai-core | #48 |
 | [#39](https://github.com/MarcosAAlbanoJunior/gateway-llm/issues/39) | Talvez o Langfuse, depois de um ADR | collector | #33 |
 
 Ainda sem issue: orçamento, rate limit e fallback (Fase 4), cache semântico (Fase 5), busca híbrida, reranking e

@@ -147,12 +147,12 @@ Os desenhos, com o que já existe e o que cada issue acrescenta, estão em [`ARQ
 1. O usuário pergunta no `web`, que manda junto as últimas trocas da conversa. O `bff` chama `POST /chat` no `ai-core` com o access token.
 2. O `ai-core`:
    1. Valida o token e resolve o perfil e os grupos.
-   2. Mascara PII na pergunta e na conversa. Se houver conversa, pede ao modelo o assunto que falta na pergunta, com a chave do perfil, e o põe na frente dela (ADR-0020). Se essa chamada falhar, a pergunta segue como veio.
+   2. Mascara PII na pergunta e na conversa. Se houver conversa, pede ao modelo o assunto que falta na pergunta, com a chave do perfil, e o põe na frente dela para a busca (ADR-0021). Se essa chamada falhar, a pergunta segue como veio.
    3. Consulta o cache semântico com a pergunta já entendida (perfil, `prompt_version`, modelos e similaridade acima do limiar). Num acerto, devolve a resposta e as fontes guardadas, com `servedFromCache: true`, grava a auditoria e encerra.
    4. Busca os chunks mais próximos **filtrando pelos grupos do perfil** (o filtro vai na própria query do banco).
    5. Se o melhor score ficar abaixo do mínimo configurado, responde "não encontrei informação sobre isso nos documentos" **sem chamar o modelo**.
-   6. Monta o prompt: responder apenas com base no contexto, citar as fontes e dizer que não sabe quando o contexto não for suficiente.
-   7. Chama o modelo via LiteLLM com streaming, com a chave do perfil.
+   6. Monta o prompt: responder apenas com base no contexto, citar as fontes e dizer que não sabe quando o contexto não for suficiente. O assunto da conversa, se houver, vai numa linha própria antes da pergunta.
+   7. Chama o modelo via LiteLLM com streaming, com a chave do perfil e temperatura 0 (ADR-0022).
    8. Grava a resposta no cache e a auditoria da requisição.
 3. A resposta chega ao front em streaming, seguida de um evento final com as fontes e o `trace_id`.
 
@@ -177,7 +177,7 @@ Evento final do stream:
 {
   "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
   "model": "ollama/llama3.1",
-  "promptVersion": "rag-v1",
+  "promptVersion": "rag-v2",
   "usage": { "inputTokens": 1240, "outputTokens": 210 },
   "sources": [
     {
@@ -296,7 +296,8 @@ Tabela `retrieval_audit`:
 
 - O segundo exemplo testa o controle de acesso: o analista **não** pode recuperar o documento dos gestores.
 - Teste automatizado no `ai-core` que calcula o **recall@k** da busca e falha se cair abaixo do limite definido.
-- `eval/conversations.jsonl`: perguntas feitas no meio de uma conversa, para medir como o assunto delas é achado (ADR-0020). `kind` diz se a pergunta depende da conversa (`depends`), muda de assunto (`topic_change`), já é completa (`complete`), vem depois de várias continuações (`long`) ou não tem resposta nos documentos (`no_answer`). `split: tune` serve para ajustar as instruções; `check`, só para conferir.
+- `eval/conversations.jsonl`: perguntas feitas no meio de uma conversa, para medir como o assunto delas é achado (ADR-0021). `kind` diz se a pergunta depende da conversa (`depends`), muda de assunto (`topic_change`), já é completa (`complete`), vem depois de várias continuações (`long`) ou não tem resposta nos documentos (`no_answer`). `split: tune` serve para ajustar as instruções; `check`, só para conferir.
+- `eval/answers.jsonl`: perguntas com a resposta esperada, para contar as respostas que contradizem o documento (ADR-0021, ADR-0022). `subject` é o assunto da conversa; `right` e `wrong` são expressões regulares sobre a resposta em minúsculas e sem acentos. `split` funciona como nas conversas.
 - `eval/cache_pairs.jsonl`: pares de perguntas com o resultado esperado no cache.
 
 ```json

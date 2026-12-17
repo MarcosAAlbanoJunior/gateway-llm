@@ -62,7 +62,7 @@ class AvaliacaoDaDivisao {
                                 System.getenv().getOrDefault("LITELLM_URL", "http://localhost:4000"),
                                 "chat", "embedding", chave, "nao-usada", chave,
                                 obrigatoria("EMBEDDING_QUERY_PREFIX"),
-                                obrigatoria("EMBEDDING_DOCUMENT_PREFIX")),
+                                obrigatoria("EMBEDDING_DOCUMENT_PREFIX"), 0),
                         Integer.parseInt(System.getenv().getOrDefault("EMBEDDING_DIMENSION", "768")), ObservationRegistry.NOOP);
         EmbeddingModel embeddings = modelos.daIngestao();
         Map<String, String> documentos = documentos();

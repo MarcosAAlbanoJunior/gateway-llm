@@ -16,6 +16,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.json.JsonMapper;
 
 /** Adapter contra um LiteLLM falso: um servidor HTTP local que responde em SSE como a API da OpenAI. */
 class LiteLlmModeloDeChatTest {
@@ -61,7 +62,7 @@ class LiteLlmModeloDeChatTest {
 
     private LiteLlmModeloDeChat adapter() {
         String url = "http://127.0.0.1:" + servidor.getAddress().getPort();
-        return LiteLlmModeloDeChat.criar(new LiteLlmPropriedades(url, "chat", "embedding", "sk-analista", "sk-gestor", "sk-ingestao", "", ""), ObservationRegistry.NOOP, Map::of);
+        return LiteLlmModeloDeChat.criar(new LiteLlmPropriedades(url, "chat", "embedding", "sk-analista", "sk-gestor", "sk-ingestao", "", "", 0.3), ObservationRegistry.NOOP, Map::of);
     }
 
     @Test
@@ -72,6 +73,13 @@ class LiteLlmModeloDeChatTest {
 
         assertThat(trechos).containsExactly("Olá", ", ", "mundo");
         assertThat(corpos.getFirst()).contains("\"model\":\"chat\"").contains("oi?").contains("instruções");
+    }
+
+    @Test
+    void deveResponderComATemperaturaConfigurada() {
+        adapter().responder(Perfil.ANALISTA, "i", "p", t -> {});
+
+        assertThat(JsonMapper.shared().readTree(corpos.getFirst()).path("temperature").asDouble(-1)).isEqualTo(0.3);
     }
 
     @Test

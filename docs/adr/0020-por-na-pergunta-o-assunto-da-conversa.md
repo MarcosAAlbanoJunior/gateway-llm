@@ -1,7 +1,7 @@
 ---
 id: ADR-0020
 title: Pôr na pergunta de continuação o assunto que falta, achado pelo modelo de chat
-status: Aceito
+status: Substituído por ADR-0021
 date: 2026-12-16
 summary: O modelo de chat diz só o assunto que falta ("auxílio-creche"), e ele vai na frente da pergunta do usuário, que não muda; reescrever a pergunta inteira trocava a pergunta por uma anterior, e juntar a pergunta anterior arrastava o assunto antigo.
 modules: [ai-core, bff, web]

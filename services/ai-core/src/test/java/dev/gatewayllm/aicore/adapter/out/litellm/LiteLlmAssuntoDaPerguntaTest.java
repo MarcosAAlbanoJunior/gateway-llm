@@ -63,7 +63,7 @@ class LiteLlmAssuntoDaPerguntaTest {
 
     private Optional<String> queFalta(Perfil perfil, List<Troca> conversa, String pergunta) {
         String url = "http://127.0.0.1:" + servidor.getAddress().getPort();
-        var props = new LiteLlmPropriedades(url, "chat", "embedding", "sk-analista", "sk-gestor", "sk-ingestao", "", "");
+        var props = new LiteLlmPropriedades(url, "chat", "embedding", "sk-analista", "sk-gestor", "sk-ingestao", "", "", 0);
         return LiteLlmAssuntoDaPergunta.criar(props, ObservationRegistry.NOOP, () -> Map.of("traceparent", "00-t-s-01"))
                 .queFalta(perfil, conversa, pergunta);
     }
@@ -119,6 +119,22 @@ class LiteLlmAssuntoDaPerguntaTest {
         textoDoModelo = "Auxílio-creche";
 
         assertThat(queFalta(Perfil.ANALISTA, CONVERSA, "Qual o valor do auxílio-creche?")).isEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"auxílio-creche, nao tem auxilio creche por exemplo ?", "auxilio creche, Não tem auxílio-creche?"})
+    void naoDeveRepetirOAssuntoQueAPerguntaJaDizComOutrosAcentos(String assunto, String pergunta) {
+        textoDoModelo = assunto;
+
+        assertThat(queFalta(Perfil.ANALISTA, CONVERSA, pergunta)).isEmpty();
+    }
+
+    @Test
+    void deveReconhecerOAssuntoDaConversaEscritoComOutrosAcentos() {
+        var conversa = List.of(new Troca("tem ferias coletivas?", "Sim [1]."));
+        textoDoModelo = "férias";
+
+        assertThat(queFalta(Perfil.ANALISTA, conversa, "e quando começam?")).contains("férias");
     }
 
     @Test

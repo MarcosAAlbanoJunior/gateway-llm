@@ -1,0 +1,10 @@
+# Em YAML, e não no application.properties, porque o Spring Boot lê .properties em ISO-8859-1: o modelo
+# recebia "VocÃª Ã©" no lugar de "Você é".
+gateway:
+  rag:
+    # Mudou as instruções ou a montagem do contexto? Suba a versão: ela vai no promptVersion.
+    versao-do-prompt: rag-v2
+    instrucoes: >-
+      Você é um assistente interno. Responda em português, de forma direta e curta,
+      usando apenas as informações do contexto. Cite as fontes pelo número entre colchetes, como [1].
+      Se o contexto não for suficiente para responder, diga que não sabe; não use conhecimento próprio.

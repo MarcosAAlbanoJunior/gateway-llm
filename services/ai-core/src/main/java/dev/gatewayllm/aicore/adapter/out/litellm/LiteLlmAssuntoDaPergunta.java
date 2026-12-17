@@ -4,6 +4,7 @@ import dev.gatewayllm.aicore.application.AssuntoDaPergunta;
 import dev.gatewayllm.aicore.application.Troca;
 import dev.gatewayllm.aicore.domain.Perfil;
 import io.micrometer.observation.ObservationRegistry;
+import java.text.Normalizer;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -34,7 +35,7 @@ public final class LiteLlmAssuntoDaPergunta implements AssuntoDaPergunta {
     private static final String NENHUM = "nenhum";
     private static final int TAMANHO_MAXIMO = 80;
     private static final Set<String> PALAVRAS_VAZIAS = Set.of(
-            "das", "dos", "nas", "nos", "por", "para", "com", "sem", "que", "uma", "não", "sim", "pelo", "pela");
+            "das", "dos", "nas", "nos", "por", "para", "com", "sem", "que", "uma", "nao", "sim", "pelo", "pela");
     /** Cobre a carga do modelo na memória; numa CPU, a resposta sozinha leva de 1 a 2 s. */
     private static final Duration TEMPO_MAXIMO = Duration.ofSeconds(30);
 
@@ -147,8 +148,10 @@ public final class LiteLlmAssuntoDaPergunta implements AssuntoDaPergunta {
         return palavras.stream().anyMatch(p -> p.length() > 2 && !PALAVRAS_VAZIAS.contains(p) && daConversa.contains(p));
     }
 
+    /** Sem acentos: quem digita "auxilio creche" já disse "auxílio-creche". */
     private static List<String> palavras(String texto) {
-        return Pattern.compile("[^\\p{L}\\p{N}]+").splitAsStream(texto.toLowerCase(Locale.ROOT))
+        String semAcentos = Normalizer.normalize(texto, Normalizer.Form.NFD).replaceAll("\\p{M}", "");
+        return Pattern.compile("[^\\p{L}\\p{N}]+").splitAsStream(semAcentos.toLowerCase(Locale.ROOT))
                 .filter(p -> !p.isEmpty()).toList();
     }
 }

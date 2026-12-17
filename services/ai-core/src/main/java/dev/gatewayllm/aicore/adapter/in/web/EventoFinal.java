@@ -8,7 +8,7 @@ import java.util.List;
  * JSON do evento final do {@code POST /chat} (§5.3). Os nomes são o contrato com o web: o teste de
  * contrato fixa este formato nos arquivos {@code contrato/evento-final-*.json}, e o tipo TypeScript em
  * {@code apps/web/src/contrato.ts} o espelha (ADR-0013). {@code subject} é nulo quando a pergunta foi
- * usada como veio (ADR-0020).
+ * usada como veio (ADR-0021).
  */
 record EventoFinal(
         String traceId,

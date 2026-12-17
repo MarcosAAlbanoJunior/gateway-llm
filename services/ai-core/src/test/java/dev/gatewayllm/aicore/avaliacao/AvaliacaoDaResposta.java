@@ -8,6 +8,7 @@ import dev.gatewayllm.aicore.adapter.out.texto.DivisorPorEstrutura;
 import dev.gatewayllm.aicore.application.Conversar;
 import dev.gatewayllm.aicore.application.ParametrosDoRag;
 import dev.gatewayllm.aicore.application.RespostaDoModelo;
+import dev.gatewayllm.aicore.application.TipoDaPergunta;
 import dev.gatewayllm.aicore.application.Troca;
 import dev.gatewayllm.aicore.application.Uso;
 import dev.gatewayllm.aicore.domain.Fonte;
@@ -184,7 +185,8 @@ class AvaliacaoDaResposta {
                 },
                 (perfil, p, grupos, topK) -> fontes,
                 (perfil, anteriores, p) -> Optional.ofNullable(assunto),
-                new ParametrosDoRag(AvaliacaoDaDivisao.TOP_K, 0, "avaliacao", instrucoes))
+                (perfil, p) -> TipoDaPergunta.EMPRESA,
+                new ParametrosDoRag(AvaliacaoDaDivisao.TOP_K, 0, "avaliacao", instrucoes, ""))
                 .executar(new Solicitante("avaliacao", Perfil.ANALISTA),
                         assunto == null ? List.of() : List.of(new Troca("a", "b")), pergunta, t -> {});
         return recebida.get();

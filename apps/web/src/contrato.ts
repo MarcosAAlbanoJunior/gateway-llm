@@ -13,17 +13,26 @@ export interface EventoFinal {
   servedFromCache: boolean;
   /** Assunto da conversa posto na pergunta para entendê-la; nulo se ela foi usada como veio (ADR-0021). */
   subject: string | null;
+  origin: Origem;
 }
+
+const ORIGENS = ['documents', 'general', 'conversation', 'not_found'] as const;
+
+/** De onde veio a resposta (ADR-0023). */
+export type Origem = (typeof ORIGENS)[number];
 
 /** Troca anterior da conversa, no pedido do POST /chat. */
 export interface TrocaAnterior {
   question: string;
   answer: string;
+  /** Origem da resposta, do evento final dela. Uma resposta sobre a empresa não vai para a geral. */
+  origin: Origem;
 }
 
 /** Limites da conversa no pedido; o ai-core recusa o que passa deles (ChatController). */
 export const MAXIMO_DE_TROCAS = 3;
-export const MAXIMO_POR_TEXTO = 500;
+export const MAXIMO_POR_PERGUNTA = 500;
+export const MAXIMO_POR_RESPOSTA = 2000;
 
 /** Trecho de documento usado na resposta. */
 export interface Fonte {
@@ -70,5 +79,8 @@ export function decodificarEventoFinal(dados: string): EventoFinal {
   campo(e, 'answeredWithoutModel', 'boolean');
   campo(e, 'servedFromCache', 'boolean');
   if (e.subject !== null) campo(e, 'subject', 'string');
+  if (!ORIGENS.some((o) => o === e.origin)) {
+    throw new Error(`evento final inválido: origin deveria ser ${ORIGENS.join(', ')}`);
+  }
   return e as unknown as EventoFinal;
 }

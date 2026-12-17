@@ -7,7 +7,7 @@
 | [0003](0003-passar-toda-chamada-a-modelo-pelo-litellm.md) | Passar toda chamada a modelo pelo LiteLLM Proxy | Aceito | Só o ai-core conhece o gateway; nenhum módulo fala com provedor. |
 | [0004](0004-usar-pgvector-como-banco-vetorial.md) | Usar PostgreSQL com pgvector como banco vetorial | Aceito | Um banco para vetores, auditoria e cache. |
 | [0005](0005-aplicar-controle-de-acesso-na-busca.md) | Aplicar o controle de acesso na query de busca, nunca no prompt | Aceito | Filtro por access_group na query do pgvector. |
-| [0006](0006-exigir-score-minimo-antes-de-chamar-o-modelo.md) | Exigir score mínimo antes de chamar o modelo | Aceito | Abaixo do mínimo, "não encontrei" sem chamar o modelo. |
+| [0006](0006-exigir-score-minimo-antes-de-chamar-o-modelo.md) | Exigir score mínimo antes de chamar o modelo | Substituído por ADR-0023 | Abaixo do mínimo, "não encontrei" sem chamar o modelo. |
 | [0007](0007-gravar-auditoria-de-recuperacao-em-tabela-propria.md) | Gravar a auditoria de recuperação em tabela própria | Aceito | retrieval_audit por trace_id; traces têm retenção curta. |
 | [0008](0008-autenticar-com-keycloak-via-oidc-no-bff.md) | Autenticar com Keycloak via OIDC no BFF, com sessão em cookie | Aceito | BFF confidential, tokens no servidor, cookie httpOnly. |
 | [0009](0009-validar-o-jwt-no-ai-core.md) | Repassar o access token ao ai-core e validá-lo lá | Aceito | ai-core é resource server e exige aud=ai-core. |
@@ -24,3 +24,4 @@
 | [0020](0020-por-na-pergunta-o-assunto-da-conversa.md) | Pôr na pergunta de continuação o assunto que falta, achado pelo modelo de chat | Substituído por ADR-0021 | O modelo diz só o assunto; as palavras do usuário não mudam. Medido contra reescrever e juntar a pergunta anterior. |
 | [0021](0021-mandar-o-assunto-em-linha-propria.md) | Usar o assunto da conversa na busca e mandá-lo em linha própria ao modelo que responde | Aceito | Colado na pergunta, gerava resposta que nega o documento. Medido contra não mandar e pôr entre parênteses. |
 | [0022](0022-responder-com-temperatura-0.md) | Responder com temperatura 0, configurável | Aceito | `CHAT_TEMPERATURE`; com a do modelo, a mesma pergunta ora acertava, ora negava o documento. |
+| [0023](0023-responder-perguntas-gerais-e-conversa.md) | Responder perguntas gerais e conversa, distinguindo-as das perguntas sobre a empresa | Aceito | Sem trecho que sirva, o modelo classifica a pergunta; a da empresa continua "não encontrei". Evento final com a origem. |

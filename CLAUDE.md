@@ -44,6 +44,11 @@ Antes de mudar algo, leia `docs/SPEC.md` (o quê e o roteiro por fases) e o índ
   `CHAT_MODEL`, a `CHAT_TEMPERATURE`, as instruções do RAG ou como o contexto é montado. `EVAL_REPEAT` diz quantas
   vezes (padrão 10) e `EVAL_TEMPERATURES`, quais (padrão `padrão,0.4,0.2,0`). Leia as respostas na saída de erro: a
   classe vem de expressões regulares. Com o conjunto todo e as quatro temperaturas, são milhares de chamadas.
+- Avaliação do tipo da pergunta (ADR-0023): com o compose de pé, em `services/ai-core`,
+  `(set -a; . ../../.env; set +a; EVAL_SPLIT=tune ./mvnw -q test -Dtest=AvaliacaoDoTipo)` passa as mensagens de
+  `eval/kinds.jsonl` pelo fluxo inteiro e conta a origem da resposta. Rode ao mudar o `CHAT_MODEL`, as instruções
+  ou os exemplos de `LiteLlmClassificador`, ou as `instrucoes-gerais`. O erro grave é pergunta `company` com
+  origem `GERAL` ou `CONVERSA`. Leia também as respostas, na saída de erro.
 - Texto com acento que o código usa não vai em `.properties`, que o Spring Boot lê em ISO-8859-1. As instruções do
   RAG e a versão do prompt ficam em `services/ai-core/src/main/resources/prompt-rag.yml`.
 - Schema do banco `aicore`: migrações do Flyway em `services/ai-core/src/main/resources/db/migration`

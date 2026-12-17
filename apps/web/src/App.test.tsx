@@ -11,7 +11,7 @@ afterEach(() => {
 
 const FINAL = `event:final\ndata:${JSON.stringify({
   traceId: 'a'.repeat(32), model: 'chat', promptVersion: 'rag-v1', usage: { inputTokens: 1, outputTokens: 2 },
-  sources: [], answeredWithoutModel: false, servedFromCache: false, subject: null,
+  sources: [], answeredWithoutModel: false, servedFromCache: false, subject: null, origin: 'conversation',
 })}\n\n`;
 
 /** Resposta SSE cujos pedaços só saem quando o teste chama liberar(). */
@@ -58,7 +58,7 @@ function perguntar(texto: string) {
 function finalCom(fontes: unknown[]) {
   return `event:final\ndata:${JSON.stringify({
     traceId: 'a'.repeat(32), model: 'chat', promptVersion: 'rag-v1', usage: { inputTokens: 1, outputTokens: 2 },
-    sources: fontes, answeredWithoutModel: false, servedFromCache: false, subject: null,
+    sources: fontes, answeredWithoutModel: false, servedFromCache: false, subject: null, origin: 'documents',
   })}\n\n`;
 }
 
@@ -118,12 +118,25 @@ describe('tela de chat', () => {
     sse.liberar('event:delta\ndata:{"text":"Não encontrei informação sobre isso nos documentos."}\n\n');
     sse.liberar(`event:final\ndata:${JSON.stringify({
       traceId: 'a'.repeat(32), model: '', promptVersion: 'rag-v1', usage: { inputTokens: 0, outputTokens: 0 },
-      sources: [], answeredWithoutModel: true, servedFromCache: false, subject: null,
+      sources: [], answeredWithoutModel: true, servedFromCache: false, subject: null, origin: 'not_found',
     })}\n\n`);
     sse.fechar();
 
     expect(await screen.findByText(/sem consulta ao modelo/i)).toBeDefined();
     expect(screen.queryByRole('list', { name: 'Fontes' })).toBeNull();
+  });
+
+  it('avisa que a resposta geral não é regra da empresa', async () => {
+    const sse = respostaControlada();
+    fetchFalso(sse.resposta);
+    await renderizar();
+
+    perguntar('o que é juro composto?');
+    sse.liberar('event:delta\ndata:{"text":"É o juro sobre juro."}\n\n');
+    sse.liberar(FINAL.replace('"origin":"conversation"', '"origin":"general"'));
+    sse.fechar();
+
+    expect(await screen.findByText('Conhecimento geral, não é regra da empresa.')).toBeDefined();
   });
 
   it('não mostra fontes quando a resposta vem sem fontes', async () => {
@@ -140,6 +153,7 @@ describe('tela de chat', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Perguntar' })).toHaveProperty('disabled', false));
     expect(screen.queryByRole('list', { name: 'Fontes' })).toBeNull();
     expect(screen.queryByText(/sem consulta ao modelo/i)).toBeNull();
+    expect(screen.queryByText(/conhecimento geral/i)).toBeNull();
   });
 
   it('mostra a resposta crescendo conforme os deltas chegam', async () => {
@@ -253,7 +267,7 @@ describe('tela de chat', () => {
 
     expect(corposDoChat(falso).at(-1)).toEqual({
       question: 'p5',
-      history: [{ question: 'p2', answer: 'r2' }, { question: 'p3', answer: 'r3' }, { question: 'p4', answer: 'r4' }],
+      history: [{ question: 'p2', answer: 'r2', origin: 'conversation' }, { question: 'p3', answer: 'r3', origin: 'conversation' }, { question: 'p4', answer: 'r4', origin: 'conversation' }],
     });
   });
 
@@ -263,10 +277,10 @@ describe('tela de chat', () => {
     const falso = fetchFalso(primeira.resposta, segunda.resposta);
     await renderizar();
 
-    await trocar(primeira, 'p1', `${'a'.repeat(490)} 123.456.789-09`);
+    await trocar(primeira, 'p1', `${'a'.repeat(1990)} 123.456.789-09`);
     await trocar(segunda, 'p2', 'r2');
 
-    expect(corposDoChat(falso).at(-1).history).toEqual([{ question: 'p1', answer: 'a'.repeat(490) }]);
+    expect(corposDoChat(falso).at(-1).history).toEqual([{ question: 'p1', answer: 'a'.repeat(1990), origin: 'conversation' }]);
   });
 
   it('o corte não deixa metade de um telefone no fim do texto', async () => {
@@ -275,10 +289,10 @@ describe('tela de chat', () => {
     const falso = fetchFalso(primeira.resposta, segunda.resposta);
     await renderizar();
 
-    await trocar(primeira, 'p1', `${'a'.repeat(480)} ligue +55 11 98765 4321`);
+    await trocar(primeira, 'p1', `${'a'.repeat(1980)} ligue +55 11 98765 4321`);
     await trocar(segunda, 'p2', 'r2');
 
-    expect(corposDoChat(falso).at(-1).history[0].answer).toBe(`${'a'.repeat(480)} ligue`);
+    expect(corposDoChat(falso).at(-1).history[0].answer).toBe(`${'a'.repeat(1980)} ligue`);
   });
 
   it('a última troca não some da conversa quando o texto dela não pode ser cortado', async () => {
@@ -293,8 +307,8 @@ describe('tela de chat', () => {
     await trocar(terceira, 'p3', 'r3');
 
     expect(corposDoChat(falso).at(-1).history).toEqual([
-      { question: 'férias?', answer: 'r1' },
-      { question: '…', answer: 'r2' },
+      { question: 'férias?', answer: 'r1', origin: 'conversation' },
+      { question: '…', answer: 'r2', origin: 'conversation' },
     ]);
   });
 
@@ -310,7 +324,7 @@ describe('tela de chat', () => {
     await screen.findByText(/Entendi que é sobre/);
     await trocar(segunda, 'até que idade?', 'r2');
 
-    expect(corposDoChat(falso).at(-1).history).toEqual([{ question: 'auxílio-creche: e qual o valor?', answer: 'R$ 650' }]);
+    expect(corposDoChat(falso).at(-1).history).toEqual([{ question: 'auxílio-creche: e qual o valor?', answer: 'R$ 650', origin: 'conversation' }]);
   });
 
   it('mostra o assunto com que a pergunta foi entendida', async () => {

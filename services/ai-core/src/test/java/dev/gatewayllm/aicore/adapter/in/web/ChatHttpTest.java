@@ -4,8 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.gatewayllm.aicore.application.AssuntoDaPergunta;
 import dev.gatewayllm.aicore.application.BuscaDeTrechos;
+import dev.gatewayllm.aicore.application.ClassificadorDePergunta;
 import dev.gatewayllm.aicore.application.ModeloDeChat;
 import dev.gatewayllm.aicore.application.RespostaDoModelo;
+import dev.gatewayllm.aicore.application.TipoDaPergunta;
 import dev.gatewayllm.aicore.application.Troca;
 import dev.gatewayllm.aicore.application.Uso;
 import dev.gatewayllm.aicore.domain.Fonte;
@@ -75,6 +77,8 @@ class ChatHttpTest {
     /** Pergunta que a busca dublê responde com uma fonte; as outras não acham nada. */
     static final String PERGUNTA_COM_FONTE = "qual o limite do PIX noturno?";
 
+    static final String PERGUNTA_GERAL = "o que é juro composto?";
+
     static final String ASSUNTO = "limite do PIX noturno";
     static final List<List<Troca>> CONVERSAS_RECEBIDAS = new CopyOnWriteArrayList<>();
 
@@ -89,6 +93,12 @@ class ChatHttpTest {
         BuscaDeTrechos buscaDuble() {
             return (perfil, pergunta, grupos, topK) ->
                     pergunta.equals(PERGUNTA_COM_FONTE) || pergunta.startsWith(ASSUNTO + ": ") ? List.of(FONTE_PIX) : List.of();
+        }
+
+        @Bean
+        @Primary
+        ClassificadorDePergunta classificadorDuble() {
+            return (perfil, pergunta) -> pergunta.equals(PERGUNTA_GERAL) ? TipoDaPergunta.GERAL : TipoDaPergunta.EMPRESA;
         }
 
         @Bean
@@ -162,6 +172,11 @@ class ChatHttpTest {
     }
 
     @Test
+    void deveTerminarComOEventoFinalDaPerguntaGeralDoContrato() throws Exception {
+        conferirContrato(PERGUNTA_GERAL, "/contrato/evento-final-geral.json");
+    }
+
+    @Test
     void deveTerminarComOEventoFinalComFontesDoContrato() throws Exception {
         conferirContrato(PERGUNTA_COM_FONTE, "/contrato/evento-final-com-fontes.json");
     }
@@ -175,6 +190,18 @@ class ChatHttpTest {
         assertThat(CONVERSAS_RECEBIDAS.getLast()).containsExactly(new Troca("Tem limite de PIX?", "Sim [1]."));
     }
 
+    /** Sem origem, ou com uma que o ai-core não conhece, a troca vale como sobre a empresa (ADR-0023). */
+    @Test
+    void deveReceberAOrigemDeCadaTrocaDaConversa() throws Exception {
+        postarChat(TOKENS.comPapeis("analista"), conversaCom(
+                Map.of("question", "a", "answer", "b", "origin", "general"),
+                Map.of("question", "c", "answer", "d", "origin", "conversation"),
+                Map.of("question", "e", "answer", "f", "origin", "internet")));
+
+        assertThat(CONVERSAS_RECEBIDAS.getLast())
+                .containsExactly(new Troca("a", "b", false), new Troca("c", "d", false), new Troca("e", "f", true));
+    }
+
     static Map<String, String> troca(String pergunta, String resposta) {
         return Map.of("question", pergunta, "answer", resposta);
     }
@@ -182,13 +209,13 @@ class ChatHttpTest {
     @Test
     void deveAceitarAConversaNoLimiteERecusarCom400OQuePassaDele() throws Exception {
         String token = TOKENS.comPapeis("analista");
-        var noLimite = troca("p".repeat(500), "r".repeat(500));
+        var noLimite = troca("p".repeat(500), "r".repeat(2000));
 
         assertThat(postarChat(token, conversaCom(noLimite, noLimite, noLimite)).statusCode()).isEqualTo(200);
         int antes = CONVERSAS_RECEBIDAS.size();
         assertThat(postarChat(token, conversaCom(noLimite, noLimite, noLimite, noLimite)).statusCode()).isEqualTo(400);
         assertThat(postarChat(token, conversaCom(troca("p".repeat(501), "r"))).statusCode()).isEqualTo(400);
-        assertThat(postarChat(token, conversaCom(troca("p", "r".repeat(501)))).statusCode()).isEqualTo(400);
+        assertThat(postarChat(token, conversaCom(troca("p", "r".repeat(2001)))).statusCode()).isEqualTo(400);
         assertThat(postarChat(token, conversaCom(Map.of("question", "sem resposta"))).statusCode()).isEqualTo(400);
         assertThat(postarChat(token, Map.of("question", "oi?", "history", Collections.singletonList(null))).statusCode())
                 .isEqualTo(400);

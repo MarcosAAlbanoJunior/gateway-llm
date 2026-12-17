@@ -79,6 +79,7 @@ class TraceUnicoTest {
     static volatile boolean chatFalha;
     static volatile boolean assuntoFalha;
     static volatile boolean embeddingFalha;
+    static volatile boolean semTrecho;
     static final HttpServer LITELLM = subirLiteLlmFalso();
 
     static HttpServer subirLiteLlmFalso() {
@@ -92,6 +93,12 @@ class TraceUnicoTest {
             });
             servidor.createContext("/v1/chat/completions", troca -> {
                 String pedido = new String(troca.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+                if (pedido.contains("Classifique a mensagem")) {
+                    responder(troca, pedido, "application/json", "{\"id\":\"c2\",\"object\":\"chat.completion\",\"created\":1,"
+                            + "\"model\":\"chat\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"geral\"},"
+                            + "\"finish_reason\":\"stop\"}]}");
+                    return;
+                }
                 // Só a resposta final vem em stream; sem stream, é a procura do assunto.
                 if (!pedido.contains("\"stream\":true")) {
                     PROCURAS_DO_ASSUNTO.add(String.valueOf(troca.getRequestHeaders().getFirst("traceparent")));
@@ -155,7 +162,7 @@ class TraceUnicoTest {
         BuscaDeTrechos buscaDuble(LiteLlmEmbeddings embeddings) {
             return (perfil, pergunta, grupos, topK) -> {
                 embeddings.doPerfil(perfil).embed(pergunta);
-                return List.of(new Fonte("doc-1", "Título", 0, 0.9, TRECHO));
+                return semTrecho ? List.of() : List.of(new Fonte("doc-1", "Título", 0, 0.9, TRECHO));
             };
         }
 
@@ -184,6 +191,7 @@ class TraceUnicoTest {
         chatFalha = false;
         assuntoFalha = false;
         embeddingFalha = false;
+        semTrecho = false;
     }
 
     @AfterEach
@@ -246,6 +254,16 @@ class TraceUnicoTest {
 
         assertThat(corpo).contains("\"subject\":\"" + ASSUNTO + "\"");
         assertThat(PROCURAS_DO_ASSUNTO).singleElement().satisfies(t -> assertThat(t).startsWith("00-" + TRACE + "-"));
+        assertThat(spans()).isNotEmpty().allSatisfy(s -> assertThat(s.getTraceId()).isEqualTo(TRACE));
+        assertThat(spans().toString()).doesNotContain(PERGUNTA, CONVERSA, ASSUNTO, RESPOSTA);
+    }
+
+    @Test
+    void aRespostaGeralDeveFicarNoMesmoTraceSemLevarAConversa() throws Exception {
+        semTrecho = true;
+
+        assertThat(continuar()).contains(RESPOSTA, "\"origin\":\"general\"");
+
         assertThat(spans()).isNotEmpty().allSatisfy(s -> assertThat(s.getTraceId()).isEqualTo(TRACE));
         assertThat(spans().toString()).doesNotContain(PERGUNTA, CONVERSA, ASSUNTO, RESPOSTA);
     }

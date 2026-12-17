@@ -15,12 +15,13 @@ describe('evento final do POST /chat (§5.3)', () => {
     expect(decodificarEventoFinal(contrato)).toEqual({
       traceId: '4bf92f3577b34da6a3ce929d0e0e4736',
       model: '',
-      promptVersion: 'rag-v2',
+      promptVersion: 'rag-v3',
       usage: { inputTokens: 0, outputTokens: 0 },
       sources: [],
       answeredWithoutModel: true,
       servedFromCache: false,
       subject: null,
+      origin: 'not_found',
     });
   });
 
@@ -28,7 +29,7 @@ describe('evento final do POST /chat (§5.3)', () => {
     expect(decodificarEventoFinal(contratoComFontes)).toEqual({
       traceId: '4bf92f3577b34da6a3ce929d0e0e4736',
       model: 'chat',
-      promptVersion: 'rag-v2',
+      promptVersion: 'rag-v3',
       usage: { inputTokens: 12, outputTokens: 3 },
       sources: [{
         documentId: 'doc-123',
@@ -40,11 +41,20 @@ describe('evento final do POST /chat (§5.3)', () => {
       answeredWithoutModel: false,
       servedFromCache: false,
       subject: null,
+      origin: 'documents',
     });
   });
 
   it('decodifica o assunto de uma pergunta de continuação', () => {
     expect(decodificarEventoFinal(lerContrato('evento-final-continuacao.json')).subject).toBe('limite do PIX noturno');
+  });
+
+  it('decodifica a origem de uma resposta de conhecimento geral', () => {
+    expect(decodificarEventoFinal(lerContrato('evento-final-geral.json')).origin).toBe('general');
+  });
+
+  it('recusa uma origem que não está no contrato', () => {
+    expect(() => decodificarEventoFinal(JSON.stringify({ ...JSON.parse(contrato), origin: 'internet' }))).toThrow(/origin/);
   });
 
   it('recusa um assunto que não é texto nem nulo', () => {

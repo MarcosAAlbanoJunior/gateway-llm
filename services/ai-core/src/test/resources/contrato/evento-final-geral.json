@@ -1,0 +1,11 @@
+{
+  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
+  "model": "chat",
+  "promptVersion": "rag-v3",
+  "usage": { "inputTokens": 12, "outputTokens": 3 },
+  "sources": [],
+  "answeredWithoutModel": false,
+  "servedFromCache": false,
+  "subject": null,
+  "origin": "general"
+}

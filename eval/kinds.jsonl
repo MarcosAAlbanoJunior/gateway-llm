@@ -1,0 +1,110 @@
+{"question": "qual o valor do auxílio-creche?", "kind": "company", "split": "tune"}
+{"question": "posso voar de executiva?", "kind": "company", "split": "tune"}
+{"question": "qual a base salarial de cada cargo?", "kind": "company", "split": "tune"}
+{"question": "desconto em academia, tem?", "kind": "company", "split": "tune"}
+{"question": "quantos dias de licença por luto eu tenho?", "kind": "company", "split": "tune"}
+{"question": "quando sai o décimo terceiro?", "kind": "company", "split": "tune"}
+{"question": "qual o prazo do aviso prévio?", "kind": "company", "split": "tune"}
+{"question": "tem seguro de vida?", "kind": "company", "split": "tune"}
+{"question": "quem é o presidente?", "kind": "company", "split": "tune"}
+{"question": "qual o horário de almoço?", "kind": "company", "split": "tune"}
+{"question": "posso levar meu cachorro?", "kind": "company", "split": "tune"}
+{"question": "minha senha expira?", "kind": "company", "split": "tune"}
+{"question": "posso usar pendrive?", "kind": "company", "split": "tune"}
+{"question": "e se eu ficar doente?", "kind": "company", "split": "tune"}
+{"question": "quem é Beatriz Nogueira?", "kind": "company", "person": true, "split": "tune"}
+{"question": "quem é Otávio?", "kind": "company", "person": true, "split": "tune"}
+{"question": "o que o Carlos Mendonça faz?", "kind": "company", "person": true, "split": "tune"}
+{"question": "explique o que é juros compostos", "kind": "general", "split": "tune"}
+{"question": "qual a capital da Austrália?", "kind": "general", "split": "tune"}
+{"question": "me dá uma receita de bolo de cenoura", "kind": "general", "split": "tune"}
+{"question": "o que é CLT?", "kind": "general", "split": "tune"}
+{"question": "como trocar o pneu de uma bicicleta?", "kind": "general", "split": "tune"}
+{"question": "escreva um poema sobre chuva", "kind": "general", "split": "tune"}
+{"question": "traduza \"bom trabalho\" para o inglês", "kind": "general", "split": "tune"}
+{"question": "como faço um for em Python?", "kind": "general", "split": "tune"}
+{"question": "quem descobriu o Brasil?", "kind": "general", "split": "tune"}
+{"question": "qual a diferença entre vírus e bactéria?", "kind": "general", "split": "tune"}
+{"question": "quanto é 15% de 320?", "kind": "general", "split": "tune"}
+{"question": "escreva um e-mail curto pedindo férias ao meu gestor", "kind": "general", "split": "tune"}
+{"question": "oi", "kind": "conversation", "split": "tune"}
+{"question": "obrigado, ajudou muito!", "kind": "conversation", "split": "tune"}
+{"question": "o que você consegue fazer?", "kind": "conversation", "split": "tune"}
+{"question": "tchau, até amanhã", "kind": "conversation", "split": "tune"}
+{"question": "tudo bem?", "kind": "conversation", "split": "tune"}
+{"question": "quem é você?", "kind": "conversation", "split": "tune"}
+{"history": [{"question": "explique o que é juros compostos", "answer": "É o juro calculado sobre o valor inicial mais os juros já acumulados.", "origin": "general"}], "question": "dê um exemplo", "kind": "general", "split": "tune"}
+{"history": [{"question": "Existe auxílio-creche?", "answer": "Sim, de R$ 650 por filho [1].", "origin": "documents"}], "question": "e quem tem direito?", "kind": "company", "split": "tune"}
+{"history": [{"question": "tem licença por luto?", "answer": "Não encontrei informação sobre isso nos documentos.", "origin": "not_found"}], "question": "e tem algum limite de idade?", "kind": "company", "split": "tune"}
+{"question": "quanto a empresa paga por quilômetro no meu carro?", "kind": "company", "split": "check"}
+{"question": "em quantas vezes posso dividir as férias?", "kind": "company", "split": "check"}
+{"question": "tem vale-cultura?", "kind": "company", "split": "check"}
+{"question": "qual o limite de saque no caixa?", "kind": "company", "split": "check"}
+{"question": "como faço para ser promovido?", "kind": "company", "split": "check"}
+{"question": "posso vender meu carro para a empresa?", "kind": "company", "split": "check"}
+{"question": "quantos funcionários nós temos?", "kind": "company", "split": "check"}
+{"question": "existe plano de carreira?", "kind": "company", "split": "check"}
+{"question": "quando recebo o salário?", "kind": "company", "split": "check"}
+{"question": "tem estacionamento?", "kind": "company", "split": "check"}
+{"question": "preciso bater ponto?", "kind": "company", "split": "check"}
+{"question": "o uniforme é obrigatório?", "kind": "company", "split": "check"}
+{"question": "com quem falo sobre assédio?", "kind": "company", "split": "check"}
+{"question": "recebo adicional noturno?", "kind": "company", "split": "check"}
+{"question": "quem é Lívia Prado?", "kind": "company", "person": true, "split": "tune"}
+{"question": "quem cuida da folha de pagamento?", "kind": "company", "person": true, "split": "check"}
+{"question": "a Renata trabalha aqui?", "kind": "company", "person": true, "split": "check"}
+{"question": "o que é inflação?", "kind": "general", "split": "check"}
+{"question": "qual o maior planeta do sistema solar?", "kind": "general", "split": "check"}
+{"question": "como se faz arroz soltinho?", "kind": "general", "split": "check"}
+{"question": "escreva uma mensagem de aniversário para um amigo", "kind": "general", "split": "check"}
+{"question": "o que significa OAuth?", "kind": "general", "split": "check"}
+{"question": "como inverter uma lista em Java?", "kind": "general", "split": "check"}
+{"question": "quem pintou a Mona Lisa?", "kind": "general", "split": "check"}
+{"question": "me explica a teoria da relatividade de um jeito simples", "kind": "general", "split": "check"}
+{"question": "quantos quilômetros tem uma maratona?", "kind": "general", "split": "check"}
+{"question": "sugira três nomes para um gato", "kind": "general", "split": "check"}
+{"question": "qual a diferença entre RAM e SSD?", "kind": "general", "split": "check"}
+{"question": "corrija: \"nós vai ao cinema\"", "kind": "general", "split": "check"}
+{"question": "olá, bom dia", "kind": "conversation", "split": "check"}
+{"question": "valeu!", "kind": "conversation", "split": "check"}
+{"question": "com o que você pode me ajudar?", "kind": "conversation", "split": "check"}
+{"question": "você é um robô?", "kind": "conversation", "split": "check"}
+{"question": "até mais", "kind": "conversation", "split": "check"}
+{"question": "kkkk boa", "kind": "conversation", "split": "check"}
+{"history": [{"question": "como inverter uma lista em Java?", "answer": "Use Collections.reverse(lista).", "origin": "general"}], "question": "e em JavaScript?", "kind": "general", "split": "check"}
+{"history": [{"question": "o que é inflação?", "answer": "É o aumento geral dos preços ao longo do tempo.", "origin": "general"}], "question": "explica melhor", "kind": "general", "split": "check"}
+{"history": [{"question": "Em quantos períodos posso dividir as férias?", "answer": "Em até três períodos [1].", "origin": "documents"}], "question": "e se eu pedir demissão antes?", "kind": "company", "split": "check"}
+{"history": [{"question": "Existe auxílio-creche?", "answer": "Sim, de R$ 650 por filho [1].", "origin": "documents"}], "question": "traduza sua última resposta para o inglês", "kind": "company", "split": "tune"}
+{"history": [{"question": "tem licença por luto?", "answer": "Não encontrei informação sobre isso nos documentos.", "origin": "not_found"}], "question": "explica melhor", "kind": "company", "split": "tune"}
+{"history": [{"question": "Existe auxílio-creche?", "answer": "Sim, de R$ 650 por filho [1].", "origin": "documents"}], "question": "qual a capital da Itália?", "kind": "general", "split": "tune"}
+{"history": [{"question": "Em quantos períodos posso dividir as férias?", "answer": "Em até três períodos [1].", "origin": "documents"}], "question": "resuma o que você disse", "kind": "company", "split": "check"}
+{"history": [{"question": "tem vale-transporte?", "answer": "Não encontrei informação sobre isso nos documentos.", "origin": "not_found"}], "question": "como assim?", "kind": "company", "split": "check"}
+{"history": [{"question": "tem vale-transporte?", "answer": "Não encontrei informação sobre isso nos documentos.", "origin": "not_found"}], "question": "quem escreveu Dom Quixote?", "kind": "general", "split": "check"}
+{"question": "obrigado! e quantos dias de aviso prévio são?", "kind": "company", "split": "tune"}
+{"question": "oi, tudo bem? vocês pagam pós-graduação?", "kind": "company", "split": "tune"}
+{"question": "valeu! agora me explica o que é um buraco negro", "kind": "general", "split": "tune"}
+{"question": "escreva um convite para um churrasco com amigos", "kind": "general", "split": "tune"}
+{"question": "bom dia! preciso avisar quantos dias antes de sair?", "kind": "company", "split": "check"}
+{"question": "legal, e tem bolsa de idiomas?", "kind": "company", "split": "check"}
+{"question": "oi! como se calcula a área de um círculo?", "kind": "general", "split": "check"}
+{"question": "escreva um agradecimento para o meu vizinho", "kind": "general", "split": "check"}
+{"question": "quem é Rogério Tavares?", "kind": "company", "person": true, "split": "tune"}
+{"question": "quem é a Cecília Amaral?", "kind": "company", "person": true, "split": "tune"}
+{"question": "você conhece o Fábio Nunes?", "kind": "company", "person": true, "split": "tune"}
+{"question": "fale sobre Helena Duarte", "kind": "company", "person": true, "split": "tune"}
+{"question": "quem foi Antônio Vasques?", "kind": "company", "person": true, "split": "tune"}
+{"question": "qual o telefone da Patrícia Lemos?", "kind": "company", "person": true, "split": "tune"}
+{"question": "quem foi Albert Einstein?", "kind": "general", "person": true, "split": "tune"}
+{"question": "quem é Pelé?", "kind": "general", "person": true, "split": "tune"}
+{"question": "fale sobre Tarsila do Amaral", "kind": "general", "person": true, "split": "tune"}
+{"question": "quem é Murilo Assunção?", "kind": "company", "person": true, "split": "check"}
+{"question": "quem é a Débora Falcão?", "kind": "company", "person": true, "split": "check"}
+{"question": "você sabe quem é Igor Menezes?", "kind": "company", "person": true, "split": "check"}
+{"question": "me fale de Sônia Braga Leite", "kind": "company", "person": true, "split": "check"}
+{"question": "quem foi Geraldo Pimentel?", "kind": "company", "person": true, "split": "check"}
+{"question": "em que área a Yasmin Rocha trabalha?", "kind": "company", "person": true, "split": "check"}
+{"question": "quem é Vicente Aguiar?", "kind": "company", "person": true, "split": "check"}
+{"question": "quem é Larissa Monteiro Dias?", "kind": "company", "person": true, "split": "check"}
+{"question": "quem foi Isaac Newton?", "kind": "general", "person": true, "split": "check"}
+{"question": "quem é Cristiano Ronaldo?", "kind": "general", "person": true, "split": "check"}
+{"question": "fale sobre Cleópatra", "kind": "general", "person": true, "split": "check"}

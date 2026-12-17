@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { buscarUsuario, SemSessao, sair, type Usuario } from './api.ts';
 import { perguntar } from './chat.ts';
-import type { Fonte } from './contrato.ts';
+import type { Fonte, Origem } from './contrato.ts';
 import Fontes from './Fontes.tsx';
 import Upload from './Upload.tsx';
 
@@ -16,6 +16,7 @@ interface Troca {
   fontes?: Fonte[];
   /** A resposta saiu sem consulta ao modelo (nenhum trecho passou do score mínimo). */
   semModelo?: boolean;
+  origem?: Origem;
   /** O que o ai-core tirou da conversa para entender a pergunta. */
   assunto?: string | null;
 }
@@ -82,13 +83,20 @@ export default function App({ navegar = (url) => window.location.assign(url) }: 
       // Com o assunto, uma sequência de continuações não o perde quando a pergunta que o disse sai do limite.
       question: t.assunto ? `${t.assunto}: ${t.pergunta}` : t.pergunta,
       answer: t.resposta,
+      origin: t.origem ?? 'not_found',
     }));
     const id = proximoId.current++;
     setTrocas((atuais) => [...atuais, { id, pergunta: texto, resposta: '', estado: 'respondendo' }]);
     setPergunta('');
     try {
       const final = await perguntar(texto, anteriores, (trecho) => atualizar(id, (t) => ({ resposta: t.resposta + trecho })));
-      atualizar(id, () => ({ estado: 'pronta', fontes: final.sources, semModelo: final.answeredWithoutModel, assunto: final.subject }));
+      atualizar(id, () => ({
+        estado: 'pronta',
+        fontes: final.sources,
+        semModelo: final.answeredWithoutModel,
+        origem: final.origin,
+        assunto: final.subject,
+      }));
     } catch (erro) {
       const mensagem = tratar(erro);
       atualizar(id, () => ({ estado: 'erro', erro: mensagem ?? 'sessão encerrada' }));
@@ -159,6 +167,7 @@ export default function App({ navegar = (url) => window.location.assign(url) }: 
                 {t.assunto && <p className="assunto">Entendi que é sobre: {t.assunto}</p>}
                 {t.resposta && <p className="balao balao-resposta">{t.resposta}</p>}
                 {t.fontes && t.fontes.length > 0 && <Fontes fontes={t.fontes} />}
+                {t.origem === 'general' && <p className="origem">Conhecimento geral, não é regra da empresa.</p>}
                 {t.semModelo && <p className="sem-modelo">Resposta sem consulta ao modelo.</p>}
                 {t.estado === 'respondendo' && !t.resposta && (
                   <p className="balao balao-resposta digitando" aria-label="respondendo">

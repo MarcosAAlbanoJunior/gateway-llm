@@ -16,9 +16,13 @@ interface Troca {
   fontes?: Fonte[];
   /** A resposta saiu sem consulta ao modelo (nenhum trecho passou do score mínimo). */
   semModelo?: boolean;
+  /** O que o ai-core tirou da conversa para entender a pergunta. */
+  assunto?: string | null;
 }
 
 const LOGIN = '/api/auth/login';
+/** Gravada no localStorage quando a sessão acaba, para as outras abas limparem a conversa delas. */
+const SAIDA = 'gateway-llm:saida';
 
 interface Props {
   /** Troca de página; os testes passam um dublê. */
@@ -35,9 +39,20 @@ export default function App({ navegar = (url) => window.location.assign(url) }: 
   const proximoId = useRef(1);
   const respondendo = trocas.some((t) => t.estado === 'respondendo');
 
+  // A conversa vai com a próxima pergunta: não pode passar para quem entrar depois, nem em outra aba.
+  function encerrarConversa() {
+    setTrocas([]);
+    try {
+      localStorage.setItem(SAIDA, String(Date.now()));
+    } catch {
+      // Sem armazenamento não há como avisar as outras abas; sair não pode depender disso.
+    }
+  }
+
   // Erro de qualquer /api: sem sessão vai para o login; o resto devolve a mensagem.
   function tratar(erro: unknown): string | undefined {
     if (erro instanceof SemSessao) {
+      encerrarConversa();
       navegar(LOGIN);
       return undefined;
     }
@@ -48,6 +63,14 @@ export default function App({ navegar = (url) => window.location.assign(url) }: 
     buscarUsuario().then(setUsuario, (erro) => setErroDoUsuario(tratar(erro)));
   }, []);
 
+  useEffect(() => {
+    const aoSairEmOutraAba = (e: StorageEvent) => {
+      if (e.key === SAIDA) setTrocas([]);
+    };
+    window.addEventListener('storage', aoSairEmOutraAba);
+    return () => window.removeEventListener('storage', aoSairEmOutraAba);
+  }, []);
+
   const atualizar = (id: number, mudanca: (t: Troca) => Partial<Troca>) =>
     setTrocas((atuais) => atuais.map((t) => (t.id === id ? { ...t, ...mudanca(t) } : t)));
 
@@ -55,12 +78,17 @@ export default function App({ navegar = (url) => window.location.assign(url) }: 
     evento.preventDefault();
     const texto = pergunta.trim();
     if (!texto || respondendo) return;
+    const anteriores = trocas.filter((t) => t.estado === 'pronta').map((t) => ({
+      // Com o assunto, uma sequência de continuações não o perde quando a pergunta que o disse sai do limite.
+      question: t.assunto ? `${t.assunto}: ${t.pergunta}` : t.pergunta,
+      answer: t.resposta,
+    }));
     const id = proximoId.current++;
     setTrocas((atuais) => [...atuais, { id, pergunta: texto, resposta: '', estado: 'respondendo' }]);
     setPergunta('');
     try {
-      const final = await perguntar(texto, (trecho) => atualizar(id, (t) => ({ resposta: t.resposta + trecho })));
-      atualizar(id, () => ({ estado: 'pronta', fontes: final.sources, semModelo: final.answeredWithoutModel }));
+      const final = await perguntar(texto, anteriores, (trecho) => atualizar(id, (t) => ({ resposta: t.resposta + trecho })));
+      atualizar(id, () => ({ estado: 'pronta', fontes: final.sources, semModelo: final.answeredWithoutModel, assunto: final.subject }));
     } catch (erro) {
       const mensagem = tratar(erro);
       atualizar(id, () => ({ estado: 'erro', erro: mensagem ?? 'sessão encerrada' }));
@@ -69,7 +97,9 @@ export default function App({ navegar = (url) => window.location.assign(url) }: 
 
   async function sairDaSessao() {
     try {
-      navegar(await sair());
+      const destino = await sair();
+      encerrarConversa();
+      navegar(destino);
     } catch (erro) {
       tratar(erro);
     }
@@ -111,7 +141,7 @@ export default function App({ navegar = (url) => window.location.assign(url) }: 
         </p>
       )}
 
-      {tela === 'upload' && usuario && <Upload grupos={usuario.grupos} aoSemSessao={() => navegar(LOGIN)} />}
+      {tela === 'upload' && usuario && <Upload grupos={usuario.grupos} aoSemSessao={() => { encerrarConversa(); navegar(LOGIN); }} />}
 
       {tela === 'chat' && (
         <>
@@ -126,6 +156,7 @@ export default function App({ navegar = (url) => window.location.assign(url) }: 
             {trocas.map((t) => (
               <li key={t.id} className={`troca troca-${t.estado}`}>
                 <p className="balao balao-pergunta">{t.pergunta}</p>
+                {t.assunto && <p className="assunto">Entendi que é sobre: {t.assunto}</p>}
                 {t.resposta && <p className="balao balao-resposta">{t.resposta}</p>}
                 {t.fontes && t.fontes.length > 0 && <Fontes fontes={t.fontes} />}
                 {t.semModelo && <p className="sem-modelo">Resposta sem consulta ao modelo.</p>}

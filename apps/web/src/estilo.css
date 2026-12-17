@@ -286,6 +286,13 @@ input:focus-visible {
   -webkit-box-orient: vertical;
 }
 
+.assunto {
+  align-self: flex-end;
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--texto-suave);
+}
+
 .sem-modelo {
   align-self: flex-start;
   margin: 0;

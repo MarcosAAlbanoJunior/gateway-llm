@@ -5,5 +5,6 @@
   "usage": { "inputTokens": 0, "outputTokens": 0 },
   "sources": [],
   "answeredWithoutModel": true,
-  "servedFromCache": false
+  "servedFromCache": false,
+  "subject": null
 }

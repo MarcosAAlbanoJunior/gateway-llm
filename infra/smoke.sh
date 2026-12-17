@@ -240,6 +240,18 @@ else
   else
     passou "analista não vê o documento de gestores"
   fi
+  # Pergunta de continuação: a conversa vai ao modelo, mas não ao trace (ADR-0019, ADR-0020).
+  final=$(evento_final "$(infra/chat-e2e.sh gestor "e qual é ela?" --depois "$pergunta_fase2" "É $marcador [1]." 2>&1)")
+  trace_id=$(jq -r 'select(has("subject")) | .traceId // empty' <<<"$final" 2>/dev/null)
+  if [[ -z $trace_id ]]; then
+    falhou "pergunta de continuação" "sem evento final com subject"
+  elif ! trace=$(esperar_trace_litellm "$trace_id"); then
+    falhou "pergunta de continuação" "trace $trace_id não ficou completo em ${ESPERA_TEMPO_S}s"
+  elif grep -q "$marcador" <<<"$trace"; then
+    falhou "pergunta de continuação sem conteúdo no trace" "a conversa aparece no trace $trace_id"
+  else
+    passou "pergunta de continuação, sem a conversa no trace"
+  fi
   # ADR-0015: o banco guarda o texto mascarado. Procura o CPF com e sem pontuação.
   digitos=${cpf//[.-]/}
   em_claro=$(aicore_sql "SELECT count(*) FROM vector_store WHERE content LIKE '%$cpf%' OR content LIKE '%$digitos%';")

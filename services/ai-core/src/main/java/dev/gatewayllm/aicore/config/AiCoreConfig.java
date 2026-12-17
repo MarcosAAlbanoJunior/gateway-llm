@@ -1,12 +1,14 @@
 package dev.gatewayllm.aicore.config;
 
 import dev.gatewayllm.aicore.adapter.in.web.ValidadorDeJwt;
+import dev.gatewayllm.aicore.adapter.out.litellm.LiteLlmAssuntoDaPergunta;
 import dev.gatewayllm.aicore.adapter.out.litellm.LiteLlmEmbeddings;
 import dev.gatewayllm.aicore.adapter.out.litellm.LiteLlmModeloDeChat;
 import dev.gatewayllm.aicore.adapter.out.litellm.LiteLlmPropriedades;
 import dev.gatewayllm.aicore.adapter.out.pgvector.PgVectorTrechos;
 import dev.gatewayllm.aicore.adapter.out.texto.DivisorPorEstrutura;
 import dev.gatewayllm.aicore.adapter.out.texto.ExtratorTika;
+import dev.gatewayllm.aicore.application.AssuntoDaPergunta;
 import dev.gatewayllm.aicore.application.BuscaDeTrechos;
 import dev.gatewayllm.aicore.application.Conversar;
 import dev.gatewayllm.aicore.application.DivisorDeTexto;
@@ -49,19 +51,28 @@ class AiCoreConfig {
     @Bean
     ModeloDeChat modeloDeChat(
             LiteLlmPropriedades props, ObservationRegistry observacoes, Tracer tracer, Propagator propagador) {
-        return LiteLlmModeloDeChat.criar(props, observacoes, () -> {
-            var cabecalhos = new HashMap<String, String>();
-            TraceContext atual = tracer.currentTraceContext().context();
-            if (atual != null) {
-                propagador.inject(atual, cabecalhos, Map::put);
-            }
-            return cabecalhos;
-        });
+        return LiteLlmModeloDeChat.criar(props, observacoes, () -> cabecalhosDoTrace(tracer, propagador));
     }
 
     @Bean
-    Conversar conversar(ModeloDeChat modelo, BuscaDeTrechos busca, RagPropriedades rag) {
-        return new Conversar(modelo, busca, new ParametrosDoRag(rag.topK(), rag.scoreMinimo(), rag.versaoDoPrompt(), rag.instrucoes()));
+    AssuntoDaPergunta assuntoDaPergunta(
+            LiteLlmPropriedades props, ObservationRegistry observacoes, Tracer tracer, Propagator propagador) {
+        return LiteLlmAssuntoDaPergunta.criar(props, observacoes, () -> cabecalhosDoTrace(tracer, propagador));
+    }
+
+    private static Map<String, String> cabecalhosDoTrace(Tracer tracer, Propagator propagador) {
+        var cabecalhos = new HashMap<String, String>();
+        TraceContext atual = tracer.currentTraceContext().context();
+        if (atual != null) {
+            propagador.inject(atual, cabecalhos, Map::put);
+        }
+        return cabecalhos;
+    }
+
+    @Bean
+    Conversar conversar(ModeloDeChat modelo, BuscaDeTrechos busca, AssuntoDaPergunta assunto, RagPropriedades rag) {
+        return new Conversar(modelo, busca, assunto,
+                new ParametrosDoRag(rag.topK(), rag.scoreMinimo(), rag.versaoDoPrompt(), rag.instrucoes()));
     }
 
     @Bean

@@ -23,6 +23,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.AfterAll;
@@ -55,11 +56,16 @@ class TraceUnicoTest {
     static final String PERGUNTA = "segredo-da-pergunta";
     static final String TRECHO = "segredo-do-documento";
     static final String RESPOSTA = "segredo-da-resposta";
+    static final String CONVERSA = "segredo-da-conversa";
+    static final String ASSUNTO = "segredo-do-assunto";
 
     static final InMemorySpanExporter SPANS = InMemorySpanExporter.create();
     /** {@code traceparent} recebido em cada rota do LiteLLM. */
     static final Map<String, String> TRACEPARENTS = new ConcurrentHashMap<>();
+    /** {@code traceparent} de cada procura do assunto. */
+    static final List<String> PROCURAS_DO_ASSUNTO = new CopyOnWriteArrayList<>();
     static volatile boolean chatFalha;
+    static volatile boolean assuntoFalha;
     static final HttpServer LITELLM = subirLiteLlmFalso();
 
     static HttpServer subirLiteLlmFalso() {
@@ -70,11 +76,23 @@ class TraceUnicoTest {
                 responder(troca, "application/json", "{\"object\":\"list\",\"model\":\"embedding\",\"data\":[{\"object\":\"embedding\","
                         + "\"index\":0,\"embedding\":" + vetor + "}],\"usage\":{\"prompt_tokens\":2,\"total_tokens\":2}}");
             });
-            servidor.createContext("/v1/chat/completions", troca -> responder(troca, "text/event-stream", chatFalha
+            servidor.createContext("/v1/chat/completions", troca -> {
+                String pedido = new String(troca.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+                // Só a resposta final vem em stream; sem stream, é a procura do assunto.
+                if (!pedido.contains("\"stream\":true")) {
+                    PROCURAS_DO_ASSUNTO.add(String.valueOf(troca.getRequestHeaders().getFirst("traceparent")));
+                    responder(troca, "application/json", assuntoFalha
+                            ? null
+                            : "{\"id\":\"c0\",\"object\":\"chat.completion\",\"created\":1,\"model\":\"chat\",\"choices\":[{\"index\":0,"
+                                    + "\"message\":{\"role\":\"assistant\",\"content\":\"" + ASSUNTO + "\"},\"finish_reason\":\"stop\"}]}");
+                    return;
+                }
+                responder(troca, "text/event-stream", chatFalha
                     ? null
                     : "data: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"chat\",\"choices\":[{\"index\":0,"
                             + "\"delta\":{\"role\":\"assistant\",\"content\":\"" + RESPOSTA + "\"},\"finish_reason\":\"stop\"}]}\n\n"
-                            + "data: [DONE]\n\n"));
+                            + "data: [DONE]\n\n");
+            });
             servidor.start();
             return servidor;
         } catch (IOException e) {
@@ -144,7 +162,9 @@ class TraceUnicoTest {
         spans();
         SPANS.reset();
         TRACEPARENTS.clear();
+        PROCURAS_DO_ASSUNTO.clear();
         chatFalha = false;
+        assuntoFalha = false;
     }
 
     /** O envio é em lotes; descarrega o que houver antes de ler. */
@@ -159,11 +179,19 @@ class TraceUnicoTest {
     }
 
     private String perguntar() throws Exception {
+        return perguntar("");
+    }
+
+    private String continuar() throws Exception {
+        return perguntar(",\"history\":[{\"question\":\"" + CONVERSA + "\",\"answer\":\"" + CONVERSA + "\"}]");
+    }
+
+    private String perguntar(String conversa) throws Exception {
         return chamar(HttpRequest.newBuilder(URI.create("http://localhost:" + porta + "/chat"))
                 .header("Content-Type", "application/json")
                 .header("Authorization", "Bearer " + TOKENS.comPapeis("analista"))
                 .header("traceparent", "00-" + TRACE + "-00f067aa0ba902b7-01")
-                .POST(HttpRequest.BodyPublishers.ofString("{\"question\":\"" + PERGUNTA + "\"}")));
+                .POST(HttpRequest.BodyPublishers.ofString("{\"question\":\"" + PERGUNTA + "\"" + conversa + "}")));
     }
 
     @Test
@@ -182,6 +210,27 @@ class TraceUnicoTest {
         assertThat(spans()).isNotEmpty()
                 .allSatisfy(s -> assertThat(s.getTraceId()).isEqualTo(TRACE));
         assertThat(spans().toString()).doesNotContain(PERGUNTA, TRECHO, RESPOSTA, "eyJ", "sk-teste");
+    }
+
+    @Test
+    void aProcuraDoAssuntoDeveFicarNoMesmoTraceSemLevarAConversa() throws Exception {
+        String corpo = continuar();
+
+        assertThat(corpo).contains("\"subject\":\"" + ASSUNTO + "\"");
+        assertThat(PROCURAS_DO_ASSUNTO).singleElement().satisfies(t -> assertThat(t).startsWith("00-" + TRACE + "-"));
+        assertThat(spans()).isNotEmpty().allSatisfy(s -> assertThat(s.getTraceId()).isEqualTo(TRACE));
+        assertThat(spans().toString()).doesNotContain(PERGUNTA, CONVERSA, ASSUNTO, RESPOSTA);
+    }
+
+    @Test
+    void aFalhaNaProcuraDoAssuntoDeveAparecerNoTraceENaoNaResposta() throws Exception {
+        assuntoFalha = true;
+
+        assertThat(continuar()).contains(RESPOSTA).contains("\"subject\":null");
+
+        assertThat(PROCURAS_DO_ASSUNTO).hasSize(1);
+        assertThat(spans()).filteredOn(s -> s.getStatus().getStatusCode() == StatusCode.ERROR).isNotEmpty();
+        assertThat(spans().toString()).doesNotContain(PERGUNTA, CONVERSA, "exception.message");
     }
 
     /** A mensagem de uma exceção pode repetir o pedido; no span fica só o tipo do erro. */

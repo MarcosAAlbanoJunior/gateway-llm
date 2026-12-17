@@ -152,11 +152,11 @@ Todos os módulos ──OTLP──> [otel-collector] ──> Tempo (traces) / Pr
 
 ### 5.2 Pergunta com RAG
 
-1. O usuário pergunta no `web`. O `bff` chama `POST /chat` no `ai-core` com o access token.
+1. O usuário pergunta no `web`, que manda junto as últimas trocas da conversa. O `bff` chama `POST /chat` no `ai-core` com o access token.
 2. O `ai-core`:
    1. Valida o token e resolve o perfil e os grupos.
-   2. Mascara PII na pergunta.
-   3. Consulta o cache semântico (perfil, `prompt_version`, modelos e similaridade acima do limiar). Num acerto, devolve a resposta e as fontes guardadas, com `servedFromCache: true`, grava a auditoria e encerra.
+   2. Mascara PII na pergunta e na conversa. Se houver conversa, pede ao modelo o assunto que falta na pergunta, com a chave do perfil, e o põe na frente dela (ADR-0020). Se essa chamada falhar, a pergunta segue como veio.
+   3. Consulta o cache semântico com a pergunta já entendida (perfil, `prompt_version`, modelos e similaridade acima do limiar). Num acerto, devolve a resposta e as fontes guardadas, com `servedFromCache: true`, grava a auditoria e encerra.
    4. Busca os chunks mais próximos **filtrando pelos grupos do perfil** (o filtro vai na própria query do banco).
    5. Se o melhor score ficar abaixo do mínimo configurado, responde "não encontrei informação sobre isso nos documentos" **sem chamar o modelo**.
    6. Monta o prompt: responder apenas com base no contexto, citar as fontes e dizer que não sabe quando o contexto não for suficiente.
@@ -165,6 +165,19 @@ Todos os módulos ──OTLP──> [otel-collector] ──> Tempo (traces) / Pr
 3. A resposta chega ao front em streaming, seguida de um evento final com as fontes e o `trace_id`.
 
 ### 5.3 Contrato do `POST /chat`
+
+Pedido:
+
+```json
+{
+  "question": "e qual o valor dele?",
+  "history": [
+    { "question": "Existe auxílio-creche?", "answer": "Sim, por filho [1]." }
+  ]
+}
+```
+
+`history` é opcional e vai da troca mais antiga à mais recente: no máximo 3 trocas, com até 500 caracteres em cada texto. O que passa disso recebe 400 (`{"error": "pedido_invalido"}`); o `web` corta antes de mandar, e põe em cada pergunta anterior o assunto com que ela foi entendida. A conversa é texto do usuário: serve só para achar o assunto da pergunta, nunca como instrução nem como fonte.
 
 Evento final do stream:
 
@@ -184,9 +197,12 @@ Evento final do stream:
     }
   ],
   "answeredWithoutModel": false,
-  "servedFromCache": false
+  "servedFromCache": false,
+  "subject": null
 }
 ```
+
+`subject` é o assunto tirado da conversa para entender a pergunta (`"auxílio-creche"`), ou `null` se ela foi usada como veio. `usage` e `answeredWithoutModel` falam só da resposta; a chamada que acha o assunto não entra neles.
 
 Evento de erro tipado, quando o orçamento da chave do perfil estoura no LiteLLM: `{"error": "budget_exceeded", "traceId": "..."}`. Não há fallback para outra chave.
 
@@ -288,6 +304,7 @@ Tabela `retrieval_audit`:
 
 - O segundo exemplo testa o controle de acesso: o analista **não** pode recuperar o documento dos gestores.
 - Teste automatizado no `ai-core` que calcula o **recall@k** da busca e falha se cair abaixo do limite definido.
+- `eval/conversations.jsonl`: perguntas feitas no meio de uma conversa, para medir como o assunto delas é achado (ADR-0020). `kind` diz se a pergunta depende da conversa (`depends`), muda de assunto (`topic_change`), já é completa (`complete`), vem depois de várias continuações (`long`) ou não tem resposta nos documentos (`no_answer`). `split: tune` serve para ajustar as instruções; `check`, só para conferir.
 - `eval/cache_pairs.jsonl`: pares de perguntas com o resultado esperado no cache.
 
 ```json

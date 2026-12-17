@@ -45,6 +45,16 @@ test('callback troca o código com o PKCE da sessão e troca o id da sessão', a
   assert.notEqual(cookie, cookieDoLogin);
 });
 
+test('chat repassa a conversa recente ao ai-core, e só os campos do contrato', async () => {
+  const app = await construirApp({ limiteDeUpload: 1_000_000, oidc: oidcDuble().oidc, urlPublica: 'http://localhost:3000', aiCoreUrl: aiCore.url });
+  const { cookie } = await logar(app);
+  const history = [{ question: 'Existe auxílio-creche?', answer: 'Sim [1].' }];
+
+  await app.inject({ method: 'POST', url: '/api/chat', headers: { cookie }, payload: { question: 'e o valor?', history, outro: 1 } });
+
+  assert.deepEqual(JSON.parse(aiCore.requisicoes.at(-1)!.corpo), { question: 'e o valor?', history });
+});
+
 test('chat repassa o access token ao ai-core e devolve o SSE em streaming', async () => {
   const app = await construirApp({
     limiteDeUpload: 1_000_000,

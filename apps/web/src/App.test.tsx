@@ -5,11 +5,13 @@ import App from './App.tsx';
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  localStorage.clear();
 });
 
 const FINAL = `event:final\ndata:${JSON.stringify({
   traceId: 'a'.repeat(32), model: 'chat', promptVersion: 'rag-v1', usage: { inputTokens: 1, outputTokens: 2 },
-  sources: [], answeredWithoutModel: false, servedFromCache: false,
+  sources: [], answeredWithoutModel: false, servedFromCache: false, subject: null,
 })}\n\n`;
 
 /** Resposta SSE cujos pedaços só saem quando o teste chama liberar(). */
@@ -56,7 +58,7 @@ function perguntar(texto: string) {
 function finalCom(fontes: unknown[]) {
   return `event:final\ndata:${JSON.stringify({
     traceId: 'a'.repeat(32), model: 'chat', promptVersion: 'rag-v1', usage: { inputTokens: 1, outputTokens: 2 },
-    sources: fontes, answeredWithoutModel: false, servedFromCache: false,
+    sources: fontes, answeredWithoutModel: false, servedFromCache: false, subject: null,
   })}\n\n`;
 }
 
@@ -116,7 +118,7 @@ describe('tela de chat', () => {
     sse.liberar('event:delta\ndata:{"text":"Não encontrei informação sobre isso nos documentos."}\n\n');
     sse.liberar(`event:final\ndata:${JSON.stringify({
       traceId: 'a'.repeat(32), model: '', promptVersion: 'rag-v1', usage: { inputTokens: 0, outputTokens: 0 },
-      sources: [], answeredWithoutModel: true, servedFromCache: false,
+      sources: [], answeredWithoutModel: true, servedFromCache: false, subject: null,
     })}\n\n`);
     sse.fechar();
 
@@ -222,6 +224,169 @@ describe('tela de chat', () => {
     sse.falhar();
 
     expect(await screen.findByRole('alert')).toBeDefined();
+  });
+
+  /** Pergunta, responde e espera a tela liberar a próxima pergunta. */
+  async function trocar(sse: ReturnType<typeof respostaControlada>, pergunta: string, resposta: string) {
+    perguntar(pergunta);
+    sse.liberar(`event:delta\ndata:${JSON.stringify({ text: resposta })}\n\n${FINAL}`);
+    sse.fechar();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Perguntar' })).toHaveProperty('disabled', false));
+  }
+
+  const corposDoChat = (falso: ReturnType<typeof fetchFalso>) =>
+    falso.mock.calls.filter(([url]) => url === '/api/chat').map(([, init]) => JSON.parse(String(init?.body)));
+
+  it('manda com a pergunta as três últimas trocas respondidas, sem as que deram erro', async () => {
+    const respostas = Array.from({ length: 6 }, respostaControlada);
+    const falso = fetchFalso(...respostas.map((r) => r.resposta));
+    await renderizar();
+
+    await trocar(respostas[0]!, 'p1', 'r1');
+    await trocar(respostas[1]!, 'p2', 'r2');
+    perguntar('com erro');
+    respostas[2]!.falhar();
+    await screen.findByRole('alert');
+    await trocar(respostas[3]!, 'p3', 'r3');
+    await trocar(respostas[4]!, 'p4', 'r4');
+    await trocar(respostas[5]!, 'p5', 'r5');
+
+    expect(corposDoChat(falso).at(-1)).toEqual({
+      question: 'p5',
+      history: [{ question: 'p2', answer: 'r2' }, { question: 'p3', answer: 'r3' }, { question: 'p4', answer: 'r4' }],
+    });
+  });
+
+  it('corta os textos longos da conversa numa palavra inteira, dentro do limite do contrato', async () => {
+    const primeira = respostaControlada();
+    const segunda = respostaControlada();
+    const falso = fetchFalso(primeira.resposta, segunda.resposta);
+    await renderizar();
+
+    await trocar(primeira, 'p1', `${'a'.repeat(490)} 123.456.789-09`);
+    await trocar(segunda, 'p2', 'r2');
+
+    expect(corposDoChat(falso).at(-1).history).toEqual([{ question: 'p1', answer: 'a'.repeat(490) }]);
+  });
+
+  it('o corte não deixa metade de um telefone no fim do texto', async () => {
+    const primeira = respostaControlada();
+    const segunda = respostaControlada();
+    const falso = fetchFalso(primeira.resposta, segunda.resposta);
+    await renderizar();
+
+    await trocar(primeira, 'p1', `${'a'.repeat(480)} ligue +55 11 98765 4321`);
+    await trocar(segunda, 'p2', 'r2');
+
+    expect(corposDoChat(falso).at(-1).history[0].answer).toBe(`${'a'.repeat(480)} ligue`);
+  });
+
+  it('a última troca não some da conversa quando o texto dela não pode ser cortado', async () => {
+    const primeira = respostaControlada();
+    const segunda = respostaControlada();
+    const terceira = respostaControlada();
+    const falso = fetchFalso(primeira.resposta, segunda.resposta, terceira.resposta);
+    await renderizar();
+
+    await trocar(primeira, 'férias?', 'r1');
+    await trocar(segunda, 'x'.repeat(600), 'r2');
+    await trocar(terceira, 'p3', 'r3');
+
+    expect(corposDoChat(falso).at(-1).history).toEqual([
+      { question: 'férias?', answer: 'r1' },
+      { question: '…', answer: 'r2' },
+    ]);
+  });
+
+  it('manda a pergunta anterior com o assunto com que ela foi entendida', async () => {
+    const primeira = respostaControlada();
+    const segunda = respostaControlada();
+    const falso = fetchFalso(primeira.resposta, segunda.resposta);
+    await renderizar();
+
+    perguntar('e qual o valor?');
+    primeira.liberar('event:delta\ndata:{"text":"R$ 650"}\n\n' + FINAL.replace('"subject":null', '"subject":"auxílio-creche"'));
+    primeira.fechar();
+    await screen.findByText(/Entendi que é sobre/);
+    await trocar(segunda, 'até que idade?', 'r2');
+
+    expect(corposDoChat(falso).at(-1).history).toEqual([{ question: 'auxílio-creche: e qual o valor?', answer: 'R$ 650' }]);
+  });
+
+  it('mostra o assunto com que a pergunta foi entendida', async () => {
+    const sse = respostaControlada();
+    fetchFalso(sse.resposta);
+    await renderizar();
+
+    perguntar('e qual o valor dele?');
+    sse.liberar(FINAL.replace('"subject":null', '"subject":"auxílio-creche"'));
+    sse.fechar();
+
+    expect(await screen.findByText('Entendi que é sobre: auxílio-creche')).toBeDefined();
+  });
+
+  it('sair limpa a conversa', async () => {
+    const sse = respostaControlada();
+    fetchFalso(sse.resposta);
+    const navegar = await renderizar();
+    await trocar(sse, 'p1', 'r1');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sair' }));
+
+    await waitFor(() => expect(navegar).toHaveBeenCalledWith('http://kc/logout'));
+    expect(screen.queryByText('r1')).toBeNull();
+  });
+
+  it('sair em outra aba também limpa a conversa desta', async () => {
+    const sse = respostaControlada();
+    fetchFalso(sse.resposta);
+    await renderizar();
+    await trocar(sse, 'p1', 'r1');
+
+    window.dispatchEvent(new StorageEvent('storage', { key: 'gateway-llm:saida', newValue: '1' }));
+
+    await waitFor(() => expect(screen.queryByText('r1')).toBeNull());
+  });
+
+  it('a sessão encerrada limpa a conversa', async () => {
+    const sse = respostaControlada();
+    fetchFalso(sse.resposta, json({ error: 'sem_sessao' }, 401));
+    const navegar = await renderizar();
+    await trocar(sse, 'p1', 'r1');
+
+    perguntar('p2');
+
+    await waitFor(() => expect(navegar).toHaveBeenCalledWith('/api/auth/login'));
+    expect(screen.queryByText('r1')).toBeNull();
+    expect(localStorage.getItem('gateway-llm:saida'), 'as outras abas precisam saber').not.toBeNull();
+  });
+
+  it('a sessão encerrada durante um upload também limpa a conversa', async () => {
+    const sse = respostaControlada();
+    const falso = fetchFalso(sse.resposta);
+    const navegar = await renderizar();
+    await trocar(sse, 'p1', 'r1');
+    falso.mockImplementation(async () => json({ error: 'sem_sessao' }, 401));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar documento' }));
+    fireEvent.change(screen.getByLabelText(/Arquivo/), { target: { files: [new File(['x'], 'a.txt')] } });
+    fireEvent.submit(screen.getByLabelText(/Arquivo/).closest('form')!);
+    await waitFor(() => expect(navegar).toHaveBeenCalledWith('/api/auth/login'));
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar ao chat' }));
+
+    expect(screen.queryByText('r1')).toBeNull();
+  });
+
+  it('sai mesmo quando o navegador bloqueia o localStorage', async () => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('bloqueado');
+    });
+    fetchFalso();
+    const navegar = await renderizar();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sair' }));
+
+    await waitFor(() => expect(navegar).toHaveBeenCalledWith('http://kc/logout'));
   });
 
   it('manda para o login do BFF quando /api/me responde 401', async () => {

@@ -33,6 +33,11 @@ Antes de mudar algo, leia `docs/SPEC.md` (o quê e o roteiro por fases) e o índ
   -f infra/docker-compose.yml up -d --wait litellm` e, com o `.env` carregado, exporte
   `EMBEDDING_DIMENSION`, `EMBEDDING_QUERY_PREFIX` e `EMBEDDING_DOCUMENT_PREFIX` dele. No fim,
   `docker compose -f infra/docker-compose.yml up -d --wait` volta tudo ao `.env`. Ela não roda no `./mvnw test` nem no `verify`.
+- Avaliação das perguntas de continuação (ADR-0020): com o compose de pé, em `services/ai-core`,
+  `(set -a; . ../../.env; set +a; EVAL_SPLIT=tune ./mvnw -q test -Dtest=AvaliacaoDaContinuacao)` compara as
+  formas de achar o assunto com `eval/conversations.jsonl`. Rode ao mudar o `CHAT_MODEL` ou as instruções de
+  `LiteLlmAssuntoDaPergunta`. Ajuste olhando só a parte `tune` e confira no fim com `check`, o padrão. Leva
+  alguns minutos na CPU.
 - Schema do banco `aicore`: migrações do Flyway em `services/ai-core/src/main/resources/db/migration`
   (ADR-0016). Migração aplicada não se edita; mudança é migração nova.
 - Gate do web e do BFF: `npm ci && npm test && npm run build` na raiz. O `build` do BFF é só o
@@ -46,15 +51,16 @@ Antes de mudar algo, leia `docs/SPEC.md` (o quê e o roteiro por fases) e o índ
 - O `iss` dos tokens é sempre `http://localhost:8080/...` (`KC_HOSTNAME`); dentro do compose o
   Keycloak é `keycloak:8080` para discovery, token e JWKS. Não troque um pelo outro.
 - Ponta a ponta: `infra/chat-e2e.sh [analista|gestor] ["pergunta"]` faz o login pelo formulário do
-  Keycloak e imprime o SSE de `POST /api/chat`. Upload: `infra/chat-e2e.sh gestor --upload <arquivo>
+  Keycloak e imprime o SSE de `POST /api/chat`. Continuação: acrescente `--depois "pergunta anterior"
+  "resposta anterior"`. Upload: `infra/chat-e2e.sh gestor --upload <arquivo>
   <grupo> ["título"]` envia por `POST /api/documents` (texto, PDF ou DOCX, até `UPLOAD_MAX_BYTES`) e
   sai com 1 se o BFF recusar. Fluxo do RAG: o gestor envia para `gestores` e pergunta; o analista faz a
   mesma pergunta e não recebe o documento. O smoke refaz esse fluxo com um marcador por execução, confere
   o 403, o 413 e que o CPF do documento chega ao banco só como `[CPF_1]`; no fim, apaga do banco o
   documento que enviou (não há exclusão pela API, ADR-0011).
 - Eventos do `POST /chat`: `delta` com `{"text": ...}` por trecho e `final` (§5.3) no fim. O JSON do
-  `final` é contrato: `services/ai-core/src/test/resources/contrato/evento-final-*.json` (com fontes e
-  sem modelo), conferidos pelo `ChatHttpTest` e pelo `apps/web/src/contrato.test.ts`. Mudou o formato? Mude o arquivo e os
+  `final` é contrato: `services/ai-core/src/test/resources/contrato/evento-final-*.json` (com fontes,
+  sem modelo e de continuação), conferidos pelo `ChatHttpTest` e pelo `apps/web/src/contrato.test.ts`. Mudou o formato? Mude o arquivo e os
   dois lados juntos.
 - O BFF e o ai-core exportam traces por OTLP (`OTEL_EXPORTER_OTLP_ENDPOINT`, padrão `localhost:4318`), e o
   `traceId` do evento final abre a pergunta inteira no Tempo, do BFF ao LiteLLM. Antes de ligar a observação

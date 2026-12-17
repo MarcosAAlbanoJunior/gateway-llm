@@ -20,9 +20,8 @@ flowchart TB
 
   subgraph ia["Gateway e modelos"]
     llm["<b>LiteLLM</b> :4000<br/>uma chave por perfil<br/>e uma para a ingestão"]
-    oll["<b>Ollama</b> (CPU)<br/>modelo de chat<br/>embeddinggemma"]
+    oll["<b>Ollama</b><br/>CPU, ou GPU NVIDIA opcional<br/>modelo de chat e embeddinggemma"]
     lim["Orçamento, rate limit<br/>e fallback<br/><b>Fase 4</b>"]
-    gpu["GPU opcional<br/><b>#44</b>"]
   end
 
   subgraph dados["PostgreSQL 18 + pgvector :5432"]
@@ -50,16 +49,16 @@ flowchart TB
   core -.-> aud
   core -.-> cache
   llm -.- lim
-  oll -.- gpu
 
   classDef hoje fill:#d9f2e3,stroke:#1f7a4d,color:#10301f
   classDef plano fill:#ffe9cc,stroke:#c26a00,color:#4a2900,stroke-dasharray:5 4
   class nav,bff,core,kc,llm,oll,vs,ldb,obs hoje
-  class lim,gpu,aud,cache plano
+  class lim,aud,cache plano
 ```
 
 - Só o ai-core chama o LiteLLM, e só o LiteLLM chama os modelos (ADR-0003).
 - Não há cache hoje, de nenhum tipo. O semântico vai ficar no próprio ai-core (ADR-0012).
+- O Ollama roda na CPU; `OLLAMA_RUNTIME=nvidia` no `.env` o põe na placa (README, "Usar a GPU").
 - As sessões do BFF estão na memória: reiniciá-lo desloga todo mundo.
 
 ## 2. O caminho de uma pergunta
@@ -119,6 +118,7 @@ flowchart LR
   dash["3 dashboards<br/><b>#36</b>"]
   lang["Langfuse, em avaliação<br/><b>#39</b>"]
   log["<b>Logs</b><br/>só a saída dos contêineres<br/>sem coleta nem busca"]
+  coleta["Logs num lugar só,<br/>pesquisáveis e com traceId<br/><b>#46</b>"]
 
   bff -->|"traces"| col
   core -->|"traces"| col
@@ -134,16 +134,17 @@ flowchart LR
   core -.-> met -.-> col
   core -.-> seguro -.-> log
   graf -.- dash
+  log -.-> coleta -.-> graf
   col -.-> lang
 
   classDef hoje fill:#d9f2e3,stroke:#1f7a4d,color:#10301f
   classDef plano fill:#ffe9cc,stroke:#c26a00,color:#4a2900,stroke-dasharray:5 4
   class bff,core,llm,col,tempo,prom,graf,log hoje
-  class web,passos,met,seguro,dash,lang plano
+  class web,passos,met,seguro,dash,lang,coleta plano
 ```
 
 - Uma pergunta gera um trace só, do BFF ao LiteLLM, sem texto de pergunta, resposta ou documento (ADR-0019).
-- Reunir os logs num lugar só não está no roteiro nem tem issue.
+- Onde os logs vão ficar e como chegam lá será decidido num ADR, na #46.
 
 ## O que cada issue muda no desenho
 
@@ -156,7 +157,7 @@ flowchart LR
 | [#36](https://github.com/MarcosAAlbanoJunior/gateway-llm/issues/36) | Dashboards de consumo, saúde e qualidade | Grafana | #35 |
 | [#37](https://github.com/MarcosAAlbanoJunior/gateway-llm/issues/37) | Trace desde o navegador e link "ver trace" | web, BFF, collector | |
 | [#38](https://github.com/MarcosAAlbanoJunior/gateway-llm/issues/38) | Nada: o smoke passa a conferir a Fase 3 inteira | `infra/smoke.sh` | #33 a #37 |
-| [#44](https://github.com/MarcosAAlbanoJunior/gateway-llm/issues/44) | GPU opcional no Ollama | infra | |
+| [#46](https://github.com/MarcosAAlbanoJunior/gateway-llm/issues/46) | Logs num lugar só, pesquisáveis e ligados ao trace | infra, BFF, ai-core, Grafana | #43 |
 | [#39](https://github.com/MarcosAAlbanoJunior/gateway-llm/issues/39) | Talvez o Langfuse, depois de um ADR | collector | #33 |
 
 Ainda sem issue: orçamento, rate limit e fallback (Fase 4), cache semântico (Fase 5), busca híbrida, reranking e

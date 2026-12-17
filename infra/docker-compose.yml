@@ -7,6 +7,8 @@ name: gateway-llm
 services:
   ollama:
     image: ollama/ollama:0.40.22
+    # runc é o padrão do Docker (CPU); nvidia põe os modelos na GPU (README, "Usar a GPU").
+    runtime: ${OLLAMA_RUNTIME:-runc}
     volumes:
       - ollama-models:/root/.ollama
     healthcheck:

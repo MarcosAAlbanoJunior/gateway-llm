@@ -1,5 +1,6 @@
 package dev.gatewayllm.aicore.avaliacao;
 
+import dev.gatewayllm.aicore.adapter.out.litellm.LimitesDeTeste;
 import dev.gatewayllm.aicore.adapter.out.litellm.LiteLlmAlcance;
 import dev.gatewayllm.aicore.adapter.out.litellm.LiteLlmClassificador;
 import dev.gatewayllm.aicore.adapter.out.litellm.LiteLlmEmbeddings;
@@ -54,7 +55,7 @@ final class Bancada {
         props = new LiteLlmPropriedades(System.getenv().getOrDefault("LITELLM_URL", "http://localhost:4000"), "chat", "embedding",
                 Objects.requireNonNull(System.getenv("LITELLM_KEY_ANALISTA"), "carregue o .env"), "nao-usada",
                 System.getenv("LITELLM_KEY_INGESTAO"), Objects.requireNonNull(System.getenv("EMBEDDING_QUERY_PREFIX")),
-                Objects.requireNonNull(System.getenv("EMBEDDING_DOCUMENT_PREFIX")), 0);
+                Objects.requireNonNull(System.getenv("EMBEDDING_DOCUMENT_PREFIX")), 0, LimitesDeTeste.PADRAO);
         var embeddings = LiteLlmEmbeddings.criar(
                 props, Integer.parseInt(System.getenv().getOrDefault("EMBEDDING_DIMENSION", "768")), ObservationRegistry.NOOP);
         var trechos = new ArrayList<AvaliacaoDaDivisao.Trecho>();

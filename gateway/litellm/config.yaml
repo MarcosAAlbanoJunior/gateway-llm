@@ -21,6 +21,10 @@ model_list:
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY
 
+router_settings:
+  # Quem decide se tenta de novo é o ai-core (ADR-0027). O padrão, 2, triplicava a espera com o Ollama parado.
+  num_retries: 0
+
 litellm_settings:
   # Exporta spans pelo callback OpenTelemetry; destino em OTEL_EXPORTER/OTEL_ENDPOINT (docker-compose).
   callbacks: ["otel"]

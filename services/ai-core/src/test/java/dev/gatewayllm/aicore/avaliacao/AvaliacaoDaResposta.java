@@ -2,6 +2,7 @@ package dev.gatewayllm.aicore.avaliacao;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.gatewayllm.aicore.adapter.out.litellm.LimitesDeTeste;
 import dev.gatewayllm.aicore.adapter.out.litellm.LiteLlmEmbeddings;
 import dev.gatewayllm.aicore.adapter.out.litellm.LiteLlmPropriedades;
 import dev.gatewayllm.aicore.adapter.out.texto.DivisorPorEstrutura;
@@ -93,7 +94,7 @@ class AvaliacaoDaResposta {
         var props = new LiteLlmPropriedades(url, "chat", "embedding", chave, "nao-usada",
                 System.getenv("LITELLM_KEY_INGESTAO"),
                 Objects.requireNonNull(System.getenv("EMBEDDING_QUERY_PREFIX")),
-                Objects.requireNonNull(System.getenv("EMBEDDING_DOCUMENT_PREFIX")), 0);
+                Objects.requireNonNull(System.getenv("EMBEDDING_DOCUMENT_PREFIX")), 0, LimitesDeTeste.PADRAO);
         var embeddings = LiteLlmEmbeddings.criar(
                 props, Integer.parseInt(System.getenv().getOrDefault("EMBEDDING_DIMENSION", "768")), ObservationRegistry.NOOP);
         double corte = Double.parseDouble(System.getenv("RAG_MIN_SCORE"));

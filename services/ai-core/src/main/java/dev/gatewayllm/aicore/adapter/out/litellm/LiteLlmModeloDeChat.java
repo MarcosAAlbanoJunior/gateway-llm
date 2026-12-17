@@ -7,9 +7,12 @@ import dev.gatewayllm.aicore.domain.Perfil;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationRegistry;
 import io.micrometer.observation.contextpropagation.ObservationThreadLocalAccessor;
+import java.time.Duration;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -20,6 +23,8 @@ import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.OpenAiChatOptions;
+import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
 
 /**
  * Chama o modelo de chat pelo LiteLLM, pela API compatível com OpenAI (ADR-0003). Um cliente por
@@ -31,14 +36,20 @@ import org.springframework.ai.openai.OpenAiChatOptions;
  */
 public final class LiteLlmModeloDeChat implements ModeloDeChat {
 
+    /** Da resposta inteira, o mesmo do SSE do {@code POST /chat}. O padrão do Spring AI, 60 s, cortaria uma resposta longa na CPU. */
+    private static final Duration TEMPO_TOTAL = Duration.ofMinutes(5);
+
     private final Map<Perfil, ChatModel> clientesPorPerfil;
     private final ObservationRegistry observacoes;
     private final Supplier<Map<String, String>> cabecalhosDoTrace;
+    private final Duration tempoAteOPrimeiroTexto;
 
     private LiteLlmModeloDeChat(
             Map<Perfil, ChatModel> clientesPorPerfil,
             ObservationRegistry observacoes,
-            Supplier<Map<String, String>> cabecalhosDoTrace) {
+            Supplier<Map<String, String>> cabecalhosDoTrace,
+            Duration tempoAteOPrimeiroTexto) {
+        this.tempoAteOPrimeiroTexto = tempoAteOPrimeiroTexto;
         this.clientesPorPerfil = Map.copyOf(clientesPorPerfil);
         this.observacoes = observacoes;
         this.cabecalhosDoTrace = cabecalhosDoTrace;
@@ -50,7 +61,7 @@ public final class LiteLlmModeloDeChat implements ModeloDeChat {
         var clientes = new EnumMap<Perfil, ChatModel>(Perfil.class);
         clientes.put(Perfil.ANALISTA, cliente(props, props.chaveAnalista(), observacoes));
         clientes.put(Perfil.GESTOR, cliente(props, props.chaveGestor(), observacoes));
-        return new LiteLlmModeloDeChat(clientes, observacoes, cabecalhosDoTrace);
+        return new LiteLlmModeloDeChat(clientes, observacoes, cabecalhosDoTrace, props.limites().tempoAteOPrimeiroTexto());
     }
 
     private static ChatModel cliente(LiteLlmPropriedades props, String chave, ObservationRegistry observacoes) {
@@ -60,6 +71,8 @@ public final class LiteLlmModeloDeChat implements ModeloDeChat {
                 .model(props.modelo())
                 .temperature(props.temperaturaDaResposta())
                 .streamUsage(true)
+                .timeout(TEMPO_TOTAL)
+                .maxRetries(props.limites().tentativasDaResposta())
                 .build(), observacoes);
     }
 
@@ -79,11 +92,22 @@ public final class LiteLlmModeloDeChat implements ModeloDeChat {
         var prompt = new Prompt(List.of(new SystemMessage(instrucoes), new UserMessage(pergunta)), opcoes);
         var modelo = new AtomicReference<String>();
         var uso = new AtomicReference<>(new Uso(0, 0));
+        // O mesmo prazo vale enquanto só chegam pedaços sem texto, como o que traz o papel.
+        Mono<Long> prazo = Mono.delay(tempoAteOPrimeiroTexto).cache();
+        var comecou = new AtomicBoolean();
         var respostas = cliente.stream(prompt)
+                // Em outra thread: fechar a conexão espera a leitura em curso, e o erro do prazo só sairia depois dela.
+                .cancelOn(Schedulers.boundedElastic())
+                .timeout(prazo, resposta -> {
+                    if (texto(resposta).isPresent()) {
+                        comecou.set(true);
+                    }
+                    return comecou.get() ? Mono.never() : prazo;
+                })
                 // Antes do doOnNext: uma falha ao entregar o trecho ao navegador não é do modelo.
                 .onErrorMap(e -> LiteLlmFalhouException.de("chat", e))
                 .doOnNext(resposta -> {
-                    texto(resposta, aoReceberTrecho);
+                    texto(resposta).ifPresent(aoReceberTrecho);
                     metadados(resposta, modelo, uso);
                 })
                 // O stream do Spring AI lê a observação pai do contexto do Reactor, não da thread.
@@ -117,13 +141,7 @@ public final class LiteLlmModeloDeChat implements ModeloDeChat {
         return n == null ? 0 : n;
     }
 
-    private static void texto(ChatResponse resposta, Consumer<String> aoReceberTrecho) {
-        if (resposta.getResult() == null) {
-            return;
-        }
-        String texto = resposta.getResult().getOutput().getText();
-        if (texto != null && !texto.isEmpty()) {
-            aoReceberTrecho.accept(texto);
-        }
+    private static Optional<String> texto(ChatResponse resposta) {
+        return Optional.ofNullable(resposta.getResult()).map(r -> r.getOutput().getText()).filter(t -> !t.isEmpty());
     }
 }

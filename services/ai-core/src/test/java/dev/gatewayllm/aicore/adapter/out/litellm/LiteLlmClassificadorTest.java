@@ -44,7 +44,7 @@ class LiteLlmClassificadorTest {
         servidor.start();
         try {
             String url = "http://127.0.0.1:" + servidor.getAddress().getPort();
-            var props = new LiteLlmPropriedades(url, "chat", "embedding", "sk-analista", "sk-gestor", "sk-ingestao", "", "", 0.7);
+            var props = new LiteLlmPropriedades(url, "chat", "embedding", "sk-analista", "sk-gestor", "sk-ingestao", "", "", 0.7, LimitesDeTeste.PADRAO);
             return LiteLlmClassificador.criar(props, ObservationRegistry.NOOP, () -> Map.of("traceparent", "00-t-s-01"))
                     .classificar(Perfil.GESTOR, pergunta);
         } finally {

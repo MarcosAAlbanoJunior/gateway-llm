@@ -53,7 +53,7 @@ class LiteLlmEmbeddingsTest {
     private LiteLlmEmbeddings adapter(int dimensao) {
         String url = "http://127.0.0.1:" + servidor.getAddress().getPort();
         var props = new LiteLlmPropriedades(url, "chat", "embedding", "sk-analista", "sk-gestor", "sk-ingestao",
-                "pergunta: ", "trecho: ", 0);
+                "pergunta: ", "trecho: ", 0, LimitesDeTeste.PADRAO);
         return LiteLlmEmbeddings.criar(props, dimensao, ObservationRegistry.NOOP);
     }
 

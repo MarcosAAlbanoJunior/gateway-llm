@@ -41,6 +41,8 @@ services:
   litellm:
     image: ghcr.io/berriai/litellm:v1.108.31
     command: ["--config", "/app/config.yaml", "--port", "4000"]
+    # Com o ollama parado, o nome dele não existe, e o padrão é esperar uns 4 s por consulta (ADR-0027).
+    dns_opt: ["timeout:1", "attempts:1"]
     volumes:
       - ../gateway/litellm/config.yaml:/app/config.yaml:ro
     environment:
@@ -48,6 +50,8 @@ services:
       LITELLM_CHAT_MODEL: ollama_chat/${CHAT_MODEL:?defina CHAT_MODEL no .env}
       LITELLM_EMBEDDING_MODEL: ollama/${EMBEDDING_MODEL:?defina EMBEDDING_MODEL no .env}
       OLLAMA_API_BASE: http://ollama:11434
+      # Em segundos. Com o padrão, 300, o ollama que parou seguia no cache, e a conexão ao IP antigo esperava 72 s (ADR-0027).
+      AIOHTTP_TTL_DNS_CACHE: "1"
       OTEL_EXPORTER: otlp_http
       OTEL_ENDPOINT: http://otel-collector:4318/v1/traces
       OTEL_SERVICE_NAME: litellm
@@ -171,6 +175,11 @@ services:
       RAG_MAX_SEARCHES: ${RAG_MAX_SEARCHES:-2}
       RAG_MAX_CHUNKS: ${RAG_MAX_CHUNKS:-12}
       RAG_SEARCH_TIME_LIMIT: ${RAG_SEARCH_TIME_LIMIT:-60s}
+      # Opcionais: até onde esperar o modelo numa pergunta (ADR-0027).
+      EMBEDDING_TIMEOUT: ${EMBEDDING_TIMEOUT:-120s}
+      EMBEDDING_MAX_RETRIES: ${EMBEDDING_MAX_RETRIES:-0}
+      CHAT_FIRST_TEXT_TIMEOUT: ${CHAT_FIRST_TEXT_TIMEOUT:-120s}
+      CHAT_MAX_RETRIES: ${CHAT_MAX_RETRIES:-0}
       # Opcional: sem ela, vale o valor medido (ADR-0022).
       CHAT_TEMPERATURE: ${CHAT_TEMPERATURE:-0}
       UPLOAD_MAX_BYTES: ${UPLOAD_MAX_BYTES:?defina UPLOAD_MAX_BYTES no .env}

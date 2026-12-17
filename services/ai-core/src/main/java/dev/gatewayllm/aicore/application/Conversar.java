@@ -97,6 +97,7 @@ public final class Conversar {
         try {
             return alcance.ampla(perfil, pergunta);
         } catch (RuntimeException e) {
+            ModeloFalhouException.relancarSeForaDoAr(e);
             // Sem saber, os trechos achados ainda respondem à maioria. O erro já foi registrado por quem chamou o modelo.
             return false;
         }
@@ -168,6 +169,7 @@ public final class Conversar {
         try {
             return classificador.classificar(perfil, pergunta);
         } catch (RuntimeException e) {
+            ModeloFalhouException.relancarSeForaDoAr(e);
             // O lado seguro: sem saber o tipo, o modelo não responde com conhecimento próprio.
             return TipoDaPergunta.EMPRESA;
         }
@@ -180,6 +182,7 @@ public final class Conversar {
         try {
             return assuntoDaPergunta.queFalta(perfil, anteriores, pergunta);
         } catch (RuntimeException e) {
+            ModeloFalhouException.relancarSeForaDoAr(e);
             // O assunto melhora a busca, mas não é condição para responder. O erro fica no span da chamada.
             return Optional.empty();
         }

@@ -4,6 +4,7 @@ import dev.gatewayllm.aicore.domain.Perfil;
 import io.micrometer.observation.ObservationRegistry;
 import java.util.EnumMap;
 import java.util.Map;
+import java.util.function.Consumer;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.ai.embedding.EmbeddingRequest;
@@ -28,11 +29,15 @@ public final class LiteLlmEmbeddings {
     }
 
     public static LiteLlmEmbeddings criar(LiteLlmPropriedades props, int dimensao, ObservationRegistry observacoes) {
+        Consumer<OpenAiEmbeddingOptions.Builder> daPergunta = opcoes -> opcoes
+                .timeout(props.limites().tempoDoEmbedding()).maxRetries(props.limites().tentativasDoEmbedding());
         var porPerfil = new EnumMap<Perfil, EmbeddingModel>(Perfil.class);
-        porPerfil.put(Perfil.ANALISTA, cliente("embedding da pergunta", props, props.chaveAnalista(), props.prefixoDaPergunta(), dimensao, observacoes));
-        porPerfil.put(Perfil.GESTOR, cliente("embedding da pergunta", props, props.chaveGestor(), props.prefixoDaPergunta(), dimensao, observacoes));
+        porPerfil.put(Perfil.ANALISTA, cliente("embedding da pergunta", props, props.chaveAnalista(), props.prefixoDaPergunta(), dimensao, observacoes, daPergunta));
+        porPerfil.put(Perfil.GESTOR, cliente("embedding da pergunta", props, props.chaveGestor(), props.prefixoDaPergunta(), dimensao, observacoes, daPergunta));
         var ingestao = cliente(
-                "embedding da ingestão", props, props.chaveIngestao(), props.prefixoDoTrecho(), dimensao, observacoes);
+                "embedding da ingestão", props, props.chaveIngestao(), props.prefixoDoTrecho(), dimensao, observacoes,
+                // Ficam os padrões do Spring AI, 60 s por lote e 2 novas tentativas: aqui ninguém espera na tela.
+                opcoes -> {});
         return new LiteLlmEmbeddings(ingestao, porPerfil);
     }
 
@@ -52,15 +57,16 @@ public final class LiteLlmEmbeddings {
     }
 
     private static EmbeddingModel cliente(
-            String chamada, LiteLlmPropriedades props, String chave, String prefixo, int dimensao, ObservationRegistry observacoes) {
+            String chamada, LiteLlmPropriedades props, String chave, String prefixo, int dimensao, ObservationRegistry observacoes,
+            Consumer<OpenAiEmbeddingOptions.Builder> limites) {
         var opcoes = OpenAiEmbeddingOptions.builder()
                 .baseUrl(props.urlDaApi())
                 .apiKey(chave)
                 .model(props.modeloDeEmbedding())
                 // Sem isto o SDK pede base64. O LiteLLM descarta o parâmetro para o Ollama (drop_params).
-                .encodingFormat(OpenAiEmbeddingOptions.EncodingFormat.FLOAT)
-                .build();
-        return new ComPrefixo(chamada, OpenAiEmbeddingModel.builder().options(opcoes).observationRegistry(observacoes).build(), prefixo, dimensao);
+                .encodingFormat(OpenAiEmbeddingOptions.EncodingFormat.FLOAT);
+        limites.accept(opcoes);
+        return new ComPrefixo(chamada, OpenAiEmbeddingModel.builder().options(opcoes.build()).observationRegistry(observacoes).build(), prefixo, dimensao);
     }
 
     /** Põe o prefixo antes de cada texto e falha com uma mensagem que nomeia a variável quando o vetor não tem a dimensão da coluna. */

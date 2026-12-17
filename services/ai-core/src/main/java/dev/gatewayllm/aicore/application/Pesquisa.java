@@ -68,6 +68,7 @@ final class Pesquisa {
                 doDocumento = guardar(busca.buscar(
                         perfil, pergunta, perfil.gruposDeAcesso(), Optional.of(documento), espaco + 1));
             } catch (RuntimeException e) {
+                ModeloFalhouException.relancarSeForaDoAr(e);
                 // Os trechos já achados ainda podem responder. O erro já foi registrado por quem chamou o LiteLLM.
                 break;
             }

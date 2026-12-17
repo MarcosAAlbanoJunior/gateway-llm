@@ -79,7 +79,9 @@ public final class LiteLlmModeloDeChat implements ModeloDeChat {
         var prompt = new Prompt(List.of(new SystemMessage(instrucoes), new UserMessage(pergunta)), opcoes);
         var modelo = new AtomicReference<String>();
         var uso = new AtomicReference<>(new Uso(0, 0));
-        cliente.stream(prompt)
+        var respostas = cliente.stream(prompt)
+                // Antes do doOnNext: uma falha ao entregar o trecho ao navegador não é do modelo.
+                .onErrorMap(e -> LiteLlmFalhouException.de("chat", e))
                 .doOnNext(resposta -> {
                     texto(resposta, aoReceberTrecho);
                     metadados(resposta, modelo, uso);
@@ -88,8 +90,12 @@ public final class LiteLlmModeloDeChat implements ModeloDeChat {
                 .contextWrite(contexto -> {
                     Observation atual = observacoes.getCurrentObservation();
                     return atual == null ? contexto : contexto.put(ObservationThreadLocalAccessor.KEY, atual);
-                })
-                .blockLast();
+                });
+        try {
+            respostas.blockLast();
+        } catch (LiteLlmFalhouException e) {
+            throw e.registrada();
+        }
         return new RespostaDoModelo(modelo.get(), uso.get());
     }
 

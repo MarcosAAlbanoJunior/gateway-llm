@@ -1,6 +1,7 @@
 package dev.gatewayllm.aicore.config;
 
 import dev.gatewayllm.aicore.adapter.in.web.ValidadorDeJwt;
+import dev.gatewayllm.aicore.adapter.out.litellm.LiteLlmAlcance;
 import dev.gatewayllm.aicore.adapter.out.litellm.LiteLlmAssuntoDaPergunta;
 import dev.gatewayllm.aicore.adapter.out.litellm.LiteLlmClassificador;
 import dev.gatewayllm.aicore.adapter.out.litellm.LiteLlmEmbeddings;
@@ -9,6 +10,7 @@ import dev.gatewayllm.aicore.adapter.out.litellm.LiteLlmPropriedades;
 import dev.gatewayllm.aicore.adapter.out.pgvector.PgVectorTrechos;
 import dev.gatewayllm.aicore.adapter.out.texto.DivisorPorEstrutura;
 import dev.gatewayllm.aicore.adapter.out.texto.ExtratorTika;
+import dev.gatewayllm.aicore.application.AlcanceDaPergunta;
 import dev.gatewayllm.aicore.application.AssuntoDaPergunta;
 import dev.gatewayllm.aicore.application.BuscaDeTrechos;
 import dev.gatewayllm.aicore.application.ClassificadorDePergunta;
@@ -16,6 +18,7 @@ import dev.gatewayllm.aicore.application.Conversar;
 import dev.gatewayllm.aicore.application.DivisorDeTexto;
 import dev.gatewayllm.aicore.application.ExtratorDeTexto;
 import dev.gatewayllm.aicore.application.IngerirDocumento;
+import dev.gatewayllm.aicore.application.LimitesDaPesquisa;
 import dev.gatewayllm.aicore.application.ModeloDeChat;
 import dev.gatewayllm.aicore.application.ParametrosDoRag;
 import dev.gatewayllm.aicore.application.RepositorioDeTrechos;
@@ -68,6 +71,12 @@ class AiCoreConfig {
         return LiteLlmClassificador.criar(props, observacoes, () -> cabecalhosDoTrace(tracer, propagador));
     }
 
+    @Bean
+    AlcanceDaPergunta alcanceDaPergunta(
+            LiteLlmPropriedades props, ObservationRegistry observacoes, Tracer tracer, Propagator propagador) {
+        return LiteLlmAlcance.criar(props, observacoes, () -> cabecalhosDoTrace(tracer, propagador));
+    }
+
     private static Map<String, String> cabecalhosDoTrace(Tracer tracer, Propagator propagador) {
         var cabecalhos = new HashMap<String, String>();
         TraceContext atual = tracer.currentTraceContext().context();
@@ -83,10 +92,13 @@ class AiCoreConfig {
             BuscaDeTrechos busca,
             AssuntoDaPergunta assunto,
             ClassificadorDePergunta classificador,
+            AlcanceDaPergunta alcance,
             RagPropriedades rag) {
-        return new Conversar(modelo, busca, assunto, classificador, new ParametrosDoRag(
+        return new Conversar(modelo, busca, assunto, classificador, alcance, new ParametrosDoRag(
                 rag.topK(), rag.scoreMinimo(), rag.versaoDoPrompt(), rag.instrucoes(), rag.instrucoesGerais(),
-                rag.instrucoesComSinal(), rag.instrucoesSemBase()));
+                rag.instrucoesComSinal(), rag.instrucoesSemBase(),
+                new LimitesDaPesquisa(rag.buscasPorPergunta(), rag.trechosPorPergunta(), rag.tempoDePesquisa())),
+                Clock.systemUTC());
     }
 
     @Bean

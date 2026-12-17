@@ -18,6 +18,7 @@ import io.micrometer.observation.ObservationRegistry;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.text.Normalizer;
+import java.time.InstantSource;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -187,10 +188,13 @@ class AvaliacaoDaResposta {
                     recebido.compareAndSet(null, new Pedido(i, mensagem));
                     return new RespostaDoModelo("", new Uso(0, 0));
                 },
-                (perfil, p, grupos, topK) -> fontes,
+                (perfil, p, grupos, documento, limite) -> fontes,
                 (perfil, anteriores, p) -> Optional.ofNullable(assunto),
                 (perfil, p) -> TipoDaPergunta.EMPRESA,
-                new ParametrosDoRag(AvaliacaoDaDivisao.TOP_K, 0, "avaliacao", instrucoes, "", comSinal, ""))
+                // Mede a resposta aos primeiros trechos; a pesquisa ampla tem a AvaliacaoDaPesquisa.
+                (perfil, p) -> false,
+                new ParametrosDoRag(AvaliacaoDaDivisao.TOP_K, 0, "avaliacao", instrucoes, "", comSinal, "", Bancada.LIMITES),
+                InstantSource.system())
                 .executar(new Solicitante("avaliacao", Perfil.ANALISTA),
                         assunto == null ? List.of() : List.of(new Troca("a", "b")), pergunta, t -> {});
         return recebido.get();

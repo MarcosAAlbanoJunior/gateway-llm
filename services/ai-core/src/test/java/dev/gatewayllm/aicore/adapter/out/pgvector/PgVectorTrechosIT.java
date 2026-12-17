@@ -12,6 +12,7 @@ import java.time.Instant;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.MigrationInfo;
@@ -160,7 +161,7 @@ class PgVectorTrechosIT {
     void oAnalistaNuncaRecebeTrechoDeGestoresNemQuandoEleEOMaisParecido() {
         gravarUmTrechoPorGrupo();
 
-        List<Fonte> fontes = adapter().buscar(Perfil.ANALISTA, PERGUNTA, Perfil.ANALISTA.gruposDeAcesso(), 10);
+        List<Fonte> fontes = adapter().buscar(Perfil.ANALISTA, PERGUNTA, Perfil.ANALISTA.gruposDeAcesso(), Optional.empty(), 10);
 
         assertThat(fontes).extracting(Fonte::idDoDocumento).containsExactly("doc-analistas", "doc-publico");
     }
@@ -169,7 +170,7 @@ class PgVectorTrechosIT {
     void oGestorRecebeTrechosDosTresGruposDoMaisParecidoAoMenos() {
         gravarUmTrechoPorGrupo();
 
-        List<Fonte> fontes = adapter().buscar(Perfil.GESTOR, PERGUNTA, Perfil.GESTOR.gruposDeAcesso(), 10);
+        List<Fonte> fontes = adapter().buscar(Perfil.GESTOR, PERGUNTA, Perfil.GESTOR.gruposDeAcesso(), Optional.empty(), 10);
 
         assertThat(fontes).extracting(Fonte::idDoDocumento).containsExactly("doc-gestores", "doc-analistas", "doc-publico");
         assertThat(fontes.getFirst()).satisfies(f -> {
@@ -202,7 +203,7 @@ class PgVectorTrechosIT {
         // Desliga a varredura sequencial nas próximas conexões, para a busca passar pelo índice HNSW.
         jdbc.execute("ALTER DATABASE aicore SET enable_seqscan = off");
         try {
-            List<Fonte> fontes = adapter().buscar(Perfil.ANALISTA, PERGUNTA, Perfil.ANALISTA.gruposDeAcesso(), 3);
+            List<Fonte> fontes = adapter().buscar(Perfil.ANALISTA, PERGUNTA, Perfil.ANALISTA.gruposDeAcesso(), Optional.empty(), 3);
 
             assertThat(fontes).extracting(Fonte::idDoDocumento).containsExactly("doc-analistas");
         } finally {
@@ -228,7 +229,7 @@ class PgVectorTrechosIT {
         var adapter = adapter("modelo [título: 'a' \"b\" \\ | texto: ]");
         adapter.gravar(List.of(trecho("doc-1", GrupoDeAcesso.GESTORES, 0, "regra")));
 
-        assertThat(adapter.buscar(Perfil.GESTOR, PERGUNTA, Perfil.GESTOR.gruposDeAcesso(), 3)).hasSize(1);
+        assertThat(adapter.buscar(Perfil.GESTOR, PERGUNTA, Perfil.GESTOR.gruposDeAcesso(), Optional.empty(), 3)).hasSize(1);
     }
 
     /** Vetores de modelos diferentes não são comparáveis, mesmo com a mesma dimensão. */
@@ -237,8 +238,8 @@ class PgVectorTrechosIT {
         gravarUmTrechoPorGrupo();
         jdbc.update("UPDATE vector_store SET metadata = metadata - 'embedding_model' WHERE metadata->>'document_id' = 'doc-publico'");
 
-        assertThat(adapter("modelo-novo").buscar(Perfil.GESTOR, PERGUNTA, Perfil.GESTOR.gruposDeAcesso(), 10)).isEmpty();
-        assertThat(adapter().buscar(Perfil.GESTOR, PERGUNTA, Perfil.GESTOR.gruposDeAcesso(), 10))
+        assertThat(adapter("modelo-novo").buscar(Perfil.GESTOR, PERGUNTA, Perfil.GESTOR.gruposDeAcesso(), Optional.empty(), 10)).isEmpty();
+        assertThat(adapter().buscar(Perfil.GESTOR, PERGUNTA, Perfil.GESTOR.gruposDeAcesso(), Optional.empty(), 10))
                 .extracting(Fonte::idDoDocumento).containsExactly("doc-gestores", "doc-analistas");
     }
 
@@ -257,10 +258,22 @@ class PgVectorTrechosIT {
     }
 
     @Test
+    void deveTrazerSoOsTrechosDoDocumentoESemFurarOGrupo() {
+        gravarUmTrechoPorGrupo();
+        String deGestores = adapter().buscar(Perfil.GESTOR, PERGUNTA, Set.of(GrupoDeAcesso.GESTORES), Optional.empty(), 1)
+                .getFirst().idDoDocumento();
+
+        assertThat(adapter().buscar(Perfil.GESTOR, PERGUNTA, Perfil.GESTOR.gruposDeAcesso(), Optional.of(deGestores), 10))
+                .extracting(Fonte::idDoDocumento).containsOnly(deGestores);
+        assertThat(adapter().buscar(Perfil.ANALISTA, PERGUNTA, Perfil.ANALISTA.gruposDeAcesso(), Optional.of(deGestores), 10))
+                .as("saber o id não dá acesso").isEmpty();
+    }
+
+    @Test
     void deveRespeitarOTopK() {
         gravarUmTrechoPorGrupo();
 
-        assertThat(adapter().buscar(Perfil.GESTOR, PERGUNTA, Perfil.GESTOR.gruposDeAcesso(), 1))
+        assertThat(adapter().buscar(Perfil.GESTOR, PERGUNTA, Perfil.GESTOR.gruposDeAcesso(), Optional.empty(), 1))
                 .extracting(Fonte::idDoDocumento).containsExactly("doc-gestores");
     }
 
@@ -269,7 +282,7 @@ class PgVectorTrechosIT {
         gravarUmTrechoPorGrupo();
         ingestao.textosRecebidos.clear();
 
-        adapter().buscar(Perfil.ANALISTA, PERGUNTA, Perfil.ANALISTA.gruposDeAcesso(), 3);
+        adapter().buscar(Perfil.ANALISTA, PERGUNTA, Perfil.ANALISTA.gruposDeAcesso(), Optional.empty(), 3);
 
         assertThat(doAnalista.textosRecebidos).containsExactly(PERGUNTA);
         assertThat(doGestor.textosRecebidos).isEmpty();
@@ -278,7 +291,7 @@ class PgVectorTrechosIT {
 
     @Test
     void deveRecusarBuscaSemGrupos() {
-        assertThatThrownBy(() -> adapter().buscar(Perfil.GESTOR, PERGUNTA, Set.of(), 3))
+        assertThatThrownBy(() -> adapter().buscar(Perfil.GESTOR, PERGUNTA, Set.of(), Optional.empty(), 3))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 }

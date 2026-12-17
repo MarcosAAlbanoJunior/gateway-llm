@@ -1,0 +1,61 @@
+{"question": "me fala dos benefícios da empresa", "broad": true, "split": "tune"}
+{"question": "o que eu ganho trabalhando aqui?", "broad": true, "split": "tune"}
+{"question": "explica a política de viagens", "broad": true, "split": "tune"}
+{"question": "como funciona o reembolso de viagem, do começo ao fim?", "broad": true, "split": "tune"}
+{"question": "me dá um panorama das normas de segurança", "broad": true, "split": "tune"}
+{"question": "fale sobre a Beatriz", "broad": true, "split": "tune"}
+{"question": "resuma a ata do comitê", "broad": true, "split": "tune"}
+{"question": "o que preciso saber antes de viajar a trabalho?", "broad": true, "split": "tune"}
+{"question": "tem diferença entre plano de saúde e odontológico?", "broad": true, "split": "tune"}
+{"question": "vale mais a pena o vale-refeição ou o reembolso de viagem?", "broad": true, "split": "tune"}
+{"question": "auxílio-creche e licença-maternidade: como funcionam?", "broad": true, "split": "tune"}
+{"question": "que regras existem para usar o notebook?", "broad": true, "split": "tune"}
+{"question": "benefícios da empresa", "broad": true, "split": "tune"}
+{"question": "me explica tudo sobre férias e licenças", "broad": true, "split": "tune"}
+{"question": "a empresa paga o quê além do salário?", "broad": true, "split": "tune"}
+{"question": "qual o prazo do recibo da creche?", "broad": false, "split": "tune"}
+{"question": "o que é coparticipação?", "broad": false, "split": "tune"}
+{"question": "posso levar minha esposa na viagem?", "broad": false, "split": "tune"}
+{"question": "quem aprova viagem internacional?", "broad": false, "split": "tune"}
+{"question": "e o da minha filha?", "broad": false, "split": "tune"}
+{"question": "quanto tempo dura a licença?", "broad": false, "split": "tune"}
+{"question": "que dia cai o vale?", "broad": false, "split": "tune"}
+{"question": "a senha tem que ter quantos caracteres?", "broad": false, "split": "tune"}
+{"question": "como troco de fundo na previdência?", "broad": false, "split": "tune"}
+{"question": "onde vejo os dentistas credenciados?", "broad": false, "split": "tune"}
+{"question": "o que faço se a conta bloquear?", "broad": false, "split": "tune"}
+{"question": "e se eu viajar no domingo?", "broad": false, "split": "tune"}
+{"question": "quais dias são presenciais?", "broad": false, "split": "tune"}
+{"question": "tem curso de inglês toda semana?", "broad": false, "split": "tune"}
+{"question": "em que ano ela se formou?", "broad": false, "split": "tune"}
+{"question": "oi, tudo bem?", "broad": false, "split": "tune"}
+{"question": "quem descobriu o Brasil?", "broad": false, "split": "tune"}
+{"question": "todo mundo tem direito ao plano?", "broad": false, "split": "tune"}
+{"question": "quanto custa e quem paga a multa?", "broad": false, "split": "tune"}
+{"question": "posso dividir o vale?", "broad": false, "split": "tune"}
+{"question": "como é o plano de saúde da empresa?", "broad": true, "split": "check"}
+{"question": "me conta as regras de hospedagem", "broad": true, "split": "check"}
+{"question": "o que a Beatriz sabe fazer?", "broad": true, "split": "check"}
+{"question": "quero entender a previdência", "broad": true, "split": "check"}
+{"question": "lista os prazos que eu tenho que cumprir numa viagem", "broad": true, "split": "check"}
+{"question": "quais foram as decisões da última reunião?", "broad": true, "split": "check"}
+{"question": "pontos principais das normas de segurança", "broad": true, "split": "check"}
+{"question": "o que muda entre viagem nacional e internacional?", "broad": true, "split": "check"}
+{"question": "quero saber de férias e de home office", "broad": true, "split": "check"}
+{"question": "tudo que tem de benefício para quem tem filho", "broad": true, "split": "check"}
+{"question": "como faço uma viagem a trabalho?", "broad": true, "split": "check"}
+{"question": "quais cuidados devo ter com meus equipamentos?", "broad": true, "split": "check"}
+{"question": "qual a validade da conta de fornecedor?", "broad": false, "split": "check"}
+{"question": "quanto pesa a bagagem?", "broad": false, "split": "check"}
+{"question": "posso vender férias?", "broad": false, "split": "check"}
+{"question": "quando a reunião terminou?", "broad": false, "split": "check"}
+{"question": "quem apresentou os números de finanças?", "broad": false, "split": "check"}
+{"question": "a coparticipação é de quanto?", "broad": false, "split": "check"}
+{"question": "preciso de nota fiscal para o almoço?", "broad": false, "split": "check"}
+{"question": "e para o interior?", "broad": false, "split": "check"}
+{"question": "meu filho de 20 anos entra no plano?", "broad": false, "split": "check"}
+{"question": "de quanto é a multa por atraso?", "broad": false, "split": "check"}
+{"question": "como se chama a central que eu aviso?", "broad": false, "split": "check"}
+{"question": "dá para usar o próprio carro?", "broad": false, "split": "check"}
+{"question": "quantos pontos eu ganho por compra?", "broad": false, "split": "check"}
+{"question": "o backup fica guardado por quanto tempo?", "broad": false, "split": "check"}

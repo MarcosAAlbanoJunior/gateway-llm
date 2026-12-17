@@ -99,6 +99,13 @@ class TraceUnicoTest {
                             + "\"finish_reason\":\"stop\"}]}");
                     return;
                 }
+                // Ampla: a pergunta segue pela pesquisa no documento inteiro, com mais um embedding.
+                if (pedido.contains("Diga o que a pergunta pede")) {
+                    responder(troca, pedido, "application/json", "{\"id\":\"c3\",\"object\":\"chat.completion\",\"created\":1,"
+                            + "\"model\":\"chat\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"varias\"},"
+                            + "\"finish_reason\":\"stop\"}]}");
+                    return;
+                }
                 // Só a resposta final vem em stream; sem stream, é a procura do assunto.
                 if (!pedido.contains("\"stream\":true")) {
                     PROCURAS_DO_ASSUNTO.add(String.valueOf(troca.getRequestHeaders().getFirst("traceparent")));
@@ -160,7 +167,7 @@ class TraceUnicoTest {
         @Bean
         @Primary
         BuscaDeTrechos buscaDuble(LiteLlmEmbeddings embeddings) {
-            return (perfil, pergunta, grupos, topK) -> {
+            return (perfil, pergunta, grupos, documento, limite) -> {
                 embeddings.doPerfil(perfil).embed(pergunta);
                 return semTrecho ? List.of() : List.of(new Fonte("doc-1", "Título", 0, 0.9, TRECHO));
             };

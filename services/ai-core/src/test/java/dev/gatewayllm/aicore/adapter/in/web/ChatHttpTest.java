@@ -2,6 +2,7 @@ package dev.gatewayllm.aicore.adapter.in.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.gatewayllm.aicore.application.AlcanceDaPergunta;
 import dev.gatewayllm.aicore.application.AssuntoDaPergunta;
 import dev.gatewayllm.aicore.application.BuscaDeTrechos;
 import dev.gatewayllm.aicore.application.ClassificadorDePergunta;
@@ -95,7 +96,7 @@ class ChatHttpTest {
         @Bean
         @Primary
         BuscaDeTrechos buscaDuble() {
-            return (perfil, pergunta, grupos, topK) ->
+            return (perfil, pergunta, grupos, documento, limite) ->
                     pergunta.equals(PERGUNTA_COM_FONTE) || pergunta.startsWith(ASSUNTO + ": ") ? List.of(FONTE_PIX) : List.of();
         }
 
@@ -103,6 +104,12 @@ class ChatHttpTest {
         @Primary
         ClassificadorDePergunta classificadorDuble() {
             return (perfil, pergunta) -> pergunta.equals(PERGUNTA_GERAL) ? TipoDaPergunta.GERAL : TipoDaPergunta.EMPRESA;
+        }
+
+        @Bean
+        @Primary
+        AlcanceDaPergunta alcanceDuble() {
+            return (perfil, pergunta) -> false;
         }
 
         @Bean

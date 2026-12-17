@@ -7,10 +7,14 @@ import dev.gatewayllm.aicore.domain.GrupoDeAcesso;
 import dev.gatewayllm.aicore.domain.Perfil;
 import dev.gatewayllm.aicore.domain.TrechoDeDocumento;
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.embedding.EmbeddingModel;
@@ -32,6 +36,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
  */
 public final class PgVectorTrechos implements RepositorioDeTrechos, BuscaDeTrechos {
 
+    private final JdbcTemplate jdbc;
+    private final Map<Perfil, EmbeddingModel> embeddingsPorPerfil;
     private final String etiquetaDoEmbedding;
     private final VectorStore ingestao;
     private final Map<Perfil, VectorStore> porPerfil = new EnumMap<>(Perfil.class);
@@ -42,6 +48,8 @@ public final class PgVectorTrechos implements RepositorioDeTrechos, BuscaDeTrech
             String etiquetaDoEmbedding,
             EmbeddingModel embeddingsDaIngestao,
             Map<Perfil, EmbeddingModel> embeddingsPorPerfil) {
+        this.jdbc = jdbc;
+        this.embeddingsPorPerfil = Map.copyOf(embeddingsPorPerfil);
         this.etiquetaDoEmbedding = etiquetaDoEmbedding;
         this.ingestao = store(jdbc, dimensao, embeddingsDaIngestao);
         for (Perfil perfil : Perfil.values()) {
@@ -78,15 +86,19 @@ public final class PgVectorTrechos implements RepositorioDeTrechos, BuscaDeTrech
     }
 
     @Override
-    public List<Fonte> buscar(Perfil perfil, String pergunta, Set<GrupoDeAcesso> grupos, int topK) {
+    public List<Fonte> buscar(
+            Perfil perfil, String pergunta, Set<GrupoDeAcesso> grupos, Optional<String> documento, int limite) {
         if (grupos.isEmpty()) {
             throw new IllegalArgumentException("a busca exige ao menos um grupo de acesso");
         }
         Object[] nomes = grupos.stream().map(GrupoDeAcesso::nome).sorted().toArray();
+        if (documento.isPresent()) {
+            return noDocumento(perfil, pergunta, nomes, documento.get(), limite);
+        }
         var filtro = new FilterExpressionBuilder();
         var pedido = SearchRequest.builder()
                 .query(pergunta)
-                .topK(topK)
+                .topK(limite)
                 .similarityThresholdAll()
                 .filterExpression(filtro.and(
                                 filtro.in(Metadados.ACCESS_GROUP, nomes),
@@ -94,6 +106,29 @@ public final class PgVectorTrechos implements RepositorioDeTrechos, BuscaDeTrech
                         .build())
                 .build();
         return porPerfil.get(perfil).similaritySearch(pedido).stream().map(PgVectorTrechos::fonte).toList();
+    }
+
+    /**
+     * Busca exata: o HNSW é aproximado, e numa base grande poderia parar antes de achar todos os trechos do documento.
+     * O MATERIALIZED impede o banco de usá-lo.
+     */
+    private List<Fonte> noDocumento(Perfil perfil, String pergunta, Object[] grupos, String documento, int limite) {
+        var parametros = new ArrayList<Object>(List.of(documento, etiquetaDoEmbedding));
+        parametros.addAll(List.of(grupos));
+        parametros.add(Arrays.toString(embeddingsPorPerfil.get(perfil).embed(pergunta)));
+        parametros.add(limite);
+        return jdbc.query("""
+                WITH doc AS MATERIALIZED (
+                    SELECT content, metadata, embedding FROM vector_store
+                    WHERE metadata ->> 'document_id' = ? AND metadata ->> 'embedding_model' = ?
+                      AND metadata ->> 'access_group' IN (%s))
+                SELECT metadata ->> 'document_id' AS id, metadata ->> 'title' AS title, (metadata ->> 'chunk_index')::int AS indice,
+                       1 - (embedding <=> ?::vector) AS score, content
+                FROM doc ORDER BY score DESC LIMIT ?
+                """.formatted(String.join(", ", Collections.nCopies(grupos.length, "?"))),
+                (linha, n) -> new Fonte(linha.getString("id"), linha.getString("title"), linha.getInt("indice"),
+                        linha.getDouble("score"), linha.getString("content")),
+                parametros.toArray());
     }
 
     private static Fonte fonte(Document d) {

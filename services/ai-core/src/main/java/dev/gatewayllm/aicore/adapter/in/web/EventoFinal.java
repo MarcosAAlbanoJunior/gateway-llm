@@ -8,7 +8,8 @@ import java.util.List;
  * JSON do evento final do {@code POST /chat} (§5.3). Os nomes são o contrato com o web: o teste de
  * contrato fixa este formato nos arquivos {@code contrato/evento-final-*.json}, e o tipo TypeScript em
  * {@code apps/web/src/contrato.ts} o espelha (ADR-0013). {@code subject} é nulo quando a pergunta foi
- * usada como veio (ADR-0021). {@code origin} diz de onde veio a resposta (ADR-0023).
+ * usada como veio (ADR-0021). {@code origin} diz de onde veio a resposta (ADR-0023), e
+ * {@code incomplete}, que um limite da pesquisa cortou o documento (ADR-0026).
  */
 record EventoFinal(
         String traceId,
@@ -18,6 +19,7 @@ record EventoFinal(
         List<Source> sources,
         boolean answeredWithoutModel,
         boolean servedFromCache,
+        boolean incomplete,
         String subject,
         String origin) {
 
@@ -42,6 +44,7 @@ record EventoFinal(
                 r.fontes().stream().map(Source::de).toList(),
                 r.respondidaSemModelo(),
                 r.servidaDoCache(),
+                r.incompleta(),
                 r.assunto().orElse(null),
                 switch (r.origem()) {
                     case DOCUMENTOS -> "documents";

@@ -1,17 +1,10 @@
 package dev.gatewayllm.aicore.avaliacao;
 
-import dev.gatewayllm.aicore.adapter.out.litellm.LiteLlmClassificador;
 import dev.gatewayllm.aicore.adapter.out.litellm.LiteLlmEmbeddings;
-import dev.gatewayllm.aicore.adapter.out.litellm.LiteLlmModeloDeChat;
 import dev.gatewayllm.aicore.adapter.out.litellm.LiteLlmPropriedades;
 import dev.gatewayllm.aicore.adapter.out.texto.DivisorPorEstrutura;
-import dev.gatewayllm.aicore.application.BuscaDeTrechos;
-import dev.gatewayllm.aicore.application.Conversar;
-import dev.gatewayllm.aicore.application.ModeloDeChat;
 import dev.gatewayllm.aicore.application.OrigemDaResposta;
-import dev.gatewayllm.aicore.application.ParametrosDoRag;
 import dev.gatewayllm.aicore.application.Troca;
-import dev.gatewayllm.aicore.domain.Fonte;
 import dev.gatewayllm.aicore.domain.Perfil;
 import dev.gatewayllm.aicore.domain.Solicitante;
 import io.micrometer.observation.ObservationRegistry;
@@ -26,7 +19,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.TreeMap;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
@@ -178,49 +170,12 @@ class AvaliacaoSemResposta {
      */
     @Test
     void fluxo() throws IOException {
-        var ambiente = new StandardEnvironment();
-        ConfigDataEnvironmentPostProcessor.applyTo(ambiente);
-        String chave = Objects.requireNonNull(System.getenv("LITELLM_KEY_ANALISTA"), "carregue o .env");
-        var props = new LiteLlmPropriedades(System.getenv().getOrDefault("LITELLM_URL", "http://localhost:4000"), "chat", "embedding",
-                chave, "nao-usada", System.getenv("LITELLM_KEY_INGESTAO"),
-                System.getenv("EMBEDDING_QUERY_PREFIX"), System.getenv("EMBEDDING_DOCUMENT_PREFIX"), 0);
-        var embeddings = LiteLlmEmbeddings.criar(
-                props, Integer.parseInt(System.getenv().getOrDefault("EMBEDDING_DIMENSION", "768")), ObservationRegistry.NOOP);
-        var trechos = new ArrayList<AvaliacaoDaDivisao.Trecho>();
-        for (var d : AvaliacaoDaDivisao.documentos().entrySet()) {
-            for (String pedaco : new DivisorPorEstrutura(200).dividir(d.getValue())) {
-                trechos.add(new AvaliacaoDaDivisao.Trecho(d.getKey(), pedaco, embeddings.daIngestao().embed(pedaco)));
-            }
-        }
-        var modelo = LiteLlmModeloDeChat.criar(props, ObservationRegistry.NOOP, Map::of);
-        var bruta = new AtomicReference<>("");
-        ModeloDeChat gravado = (perfil, instrucoes, pergunta, aoReceber) -> {
-            var texto = new StringBuilder();
-            var resposta = modelo.responder(perfil, instrucoes, pergunta, t -> {
-                texto.append(t);
-                aoReceber.accept(t);
-            });
-            bruta.set(texto.toString());
-            return resposta;
-        };
-        BuscaDeTrechos busca = (perfil, pergunta, grupos, topK) -> {
-            float[] vetor = embeddings.doPerfil(perfil).embed(pergunta);
-            return trechos.stream()
-                    .map(t -> new Fonte(t.documento(), t.documento(), trechos.indexOf(t),
-                            AvaliacaoDaDivisao.cosseno(vetor, t.vetor()), t.texto()))
-                    .sorted(Comparator.comparingDouble(Fonte::score).reversed()).limit(topK).toList();
-        };
-        var parametros = new ParametrosDoRag(AvaliacaoDaDivisao.TOP_K, Double.parseDouble(System.getenv("RAG_MIN_SCORE")), "avaliacao",
-                ambiente.getRequiredProperty("gateway.rag.instrucoes"), ambiente.getRequiredProperty("gateway.rag.instrucoes-gerais"),
-                ambiente.getRequiredProperty("gateway.rag.instrucoes-com-sinal"),
-                ambiente.getRequiredProperty("gateway.rag.instrucoes-sem-base"));
-        var classificador = LiteLlmClassificador.criar(props, ObservationRegistry.NOOP, Map::of);
-        int repeticoes = Integer.parseInt(System.getenv().getOrDefault("EVAL_REPEAT", "3"));
+        var bancada = new Bancada();
         var linhas = new TreeMap<String, Integer>();
         var contagem = new TreeMap<String, Integer>();
-        for (Caso c : casos(System.getenv().getOrDefault("EVAL_SPLIT", "check"))) {
-            var conversar = new Conversar(gravado, busca, (perfil, anteriores, p) -> Optional.ofNullable(c.assunto()), classificador, parametros);
-            for (int i = 0; i < repeticoes; i++) {
+        for (Caso c : casos(bancada.parte)) {
+            var conversar = bancada.conversar((perfil, anteriores, p) -> Optional.ofNullable(c.assunto()));
+            for (int i = 0; i < bancada.repeticoes; i++) {
                 var texto = new StringBuilder();
                 var resultado = conversar.executar(new Solicitante("avaliacao", Perfil.ANALISTA),
                         c.assunto() == null ? List.of() : List.of(new Troca("a", "b")), c.pergunta(), texto::append);
@@ -230,7 +185,7 @@ class AvaliacaoSemResposta {
                 String tipo = c.temResposta() ? "com resposta" : "sem resposta";
                 contagem.merge(tipo + " | " + situacao, 1, Integer::sum);
                 linhas.merge("[%s, %s] %s | %s".formatted(tipo, situacao, c.pergunta(),
-                        AvaliacaoDaDivisao.semEspacosRepetidos(bruta.get())), 1, Integer::sum);
+                        AvaliacaoDaDivisao.semEspacosRepetidos(bancada.ultimaResposta)), 1, Integer::sum);
             }
         }
         linhas.forEach((l, n) -> System.err.println(n + "x " + l));

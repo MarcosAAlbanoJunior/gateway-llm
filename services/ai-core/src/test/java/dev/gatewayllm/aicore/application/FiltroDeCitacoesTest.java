@@ -7,6 +7,7 @@ import dev.gatewayllm.aicore.domain.Fonte;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -20,8 +21,10 @@ class FiltroDeCitacoesTest {
 
     private final List<String> entregues = new ArrayList<>();
 
+    private boolean ampla;
+
     private List<Fonte> citadas(String... trechos) {
-        var filtro = new FiltroDeCitacoes(entregues::add, List.of(CRECHE, SAUDE, VIAGEM));
+        var filtro = new FiltroDeCitacoes(entregues::add, List.of(CRECHE, SAUDE, VIAGEM), ampla);
         List.of(trechos).forEach(filtro);
         return filtro.citadas();
     }
@@ -39,7 +42,7 @@ class FiltroDeCitacoesTest {
     @Test
     void deveEntregarAosPoucosEJuntarACitacaoQueChegaPartida() {
         assertThat(citadas("Até", " R$ 480", " ", "[", "3", "]", ".")).containsExactly(VIAGEM);
-        assertThat(entregues).containsExactly("Até", " R$ 480", " [1]", ".");
+        assertThat(entregues).containsExactly("Até", " R$ 480", " [1].");
     }
 
     @ParameterizedTest
@@ -51,7 +54,7 @@ class FiltroDeCitacoesTest {
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {"Sim [2, 3].|Sim [1][2].", "Sim [2 e 3].|Sim [1][2].", "Sim [2][3].|Sim [1][2].",
-        "Sim [2-3].|Sim [1][2].", "Sim [Fontes 2, e 3].|Sim [1][2].", "Sim [fonte 2] [trecho 3].|Sim [1] [2]."})
+        "Sim [2-3].|Sim [1][2].", "Sim [Fontes 2, e 3].|Sim [1][2].", "Sim [fonte 2] [3].|Sim [1] [2].", "Sim [2] a [3].|Sim [1][2].", "Sim [2]–[3].|Sim [1][2]."})
     void deveEntenderVariasFontesJuntas(String resposta, String esperada) {
         assertThat(citadas(resposta)).containsExactly(SAUDE, VIAGEM);
         assertThat(texto()).isEqualTo(esperada);
@@ -59,7 +62,7 @@ class FiltroDeCitacoesTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"O CPF é [CPF_1] [1].", "Uma lista [a, b] [1] ", "Sem fim [1] [",
-        "Bônus [2027] [1].", "Formulário [105] [1]."})
+        "Bônus [2027] [1].", "Formulário [105] [1].", "Pago [1] a cada mês.", "Está no [trecho 3] [1]."})
     void naoDeveMexerNoQueNaoECitacao(String resposta) {
         citadas(resposta);
 
@@ -75,8 +78,51 @@ class FiltroDeCitacoesTest {
     }
 
     @Test
+    void semCitacaoUmaListaDeveMostrarAFonteDeCadaItem() {
+        assertThat(citadas("Há ajudas:\n- Diária de hotel: até R$ 480\n- Auxílio-creche: R$ 650 por filho"))
+                .containsExactly(VIAGEM, CRECHE);
+    }
+
+    /** O modelo costuma citar um trecho só no fim de uma lista tirada de vários. */
+    @Test
+    void naPerguntaAmplaCadaItemSemCitacaoDeveGanharAFonteDele() {
+        ampla = true;
+
+        assertThat(citadas("A empresa oferece ajuda com:\n- Plano de saúde\n- Auxílio-creche\n- Diária de hotel [3]"))
+                .containsExactly(VIAGEM, SAUDE, CRECHE);
+        assertThat(texto()).endsWith("- Diária de hotel [1]");
+    }
+
+    @Test
+    void naPerguntaAmplaACitacaoDepoisDoPontoEDaFraseAnterior() {
+        ampla = true;
+
+        assertThat(citadas("O auxílio-creche cobre filhos até os cinco anos. [2] Para mais detalhes, fale com a empresa sobre filhos."))
+                .containsExactly(SAUDE);
+    }
+
+    @Test
+    void deveEntenderUmaCitacaoComDozeFontes() {
+        var doze = IntStream.range(0, 12).mapToObj(i -> new Fonte("doc-1", "Manual", i, 0.5, "t" + i)).toList();
+        var filtro = new FiltroDeCitacoes(entregues::add, doze, true);
+        "Tudo [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].".chars().forEach(c -> filtro.accept(String.valueOf((char) c)));
+
+        assertThat(filtro.citadas()).isEqualTo(doze);
+    }
+
+    @Test
+    void oItemDeUmaPalavraDeveIrParaOTrechoComElaNoTitulo() {
+        var vale = new Fonte("doc-1", "Manual", 2, 0.9, "Vale-refeição\nNas férias o crédito é mantido.");
+        var ferias = new Fonte("doc-1", "Manual", 5, 0.5, "Férias\nPodem ser divididas em três períodos.");
+        var filtro = new FiltroDeCitacoes(entregues::add, List.of(vale, ferias), true);
+        filtro.accept("- Férias");
+
+        assertThat(filtro.citadas()).containsExactly(ferias);
+    }
+
+    @Test
     void deveDizerQuandoSoHaviaCitacaoInexistente() {
-        var filtro = new FiltroDeCitacoes(entregues::add, List.of(CRECHE));
+        var filtro = new FiltroDeCitacoes(entregues::add, List.of(CRECHE), false);
         filtro.accept("[5]");
 
         assertThat(filtro.citadas()).isEmpty();
@@ -92,9 +138,9 @@ class FiltroDeCitacoesTest {
         assertThat(texto()).isEqualTo(repeticao);
 
         entregues.clear();
-        var aosPoucos = new FiltroDeCitacoes(entregues::add, List.of(CRECHE));
-        repeticao.substring(0, 100).chars().forEach(c -> aosPoucos.accept(String.valueOf((char) c)));
-        assertThat(texto()).as("antes do fim, já entregou quase tudo").hasSizeGreaterThan(50);
+        var aosPoucos = new FiltroDeCitacoes(entregues::add, List.of(CRECHE), false);
+        repeticao.substring(0, 300).chars().forEach(c -> aosPoucos.accept(String.valueOf((char) c)));
+        assertThat(texto()).as("antes do fim, já entregou quase tudo").hasSizeGreaterThan(150);
     }
 
     @Test

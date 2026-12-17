@@ -150,7 +150,8 @@ Os desenhos, com o que já existe e o que cada issue acrescenta, estão em [`ARQ
    2. Mascara PII na pergunta e na conversa. Se houver conversa, pede ao modelo o assunto que falta na pergunta, com a chave do perfil, e o põe na frente dela para a busca (ADR-0021). Se essa chamada falhar, a pergunta segue como veio.
    3. Consulta o cache semântico com a pergunta já entendida (perfil, `prompt_version`, modelos e similaridade acima do limiar). Num acerto, devolve a resposta e as fontes guardadas, com `servedFromCache: true`, grava a auditoria e encerra.
    4. Busca os chunks mais próximos **filtrando pelos grupos do perfil** (o filtro vai na própria query do banco).
-   5. Se nenhum trecho passar do score mínimo, ou se o modelo disser no passo 7 que eles não respondem, pede ao modelo o tipo da pergunta (ADR-0023). Geral ou conversa: o modelo responde com o que sabe, com a conversa recente mascarada, sem fontes. Sobre a empresa, ou se a classificação falhar: o modelo explica o assunto em termos gerais e indica o RH, sem ver os trechos. Antes de mostrar, o `ai-core` confere a explicação: se ela trouxer número, data, lei, nome próprio ou afirmação sobre a empresa, sai um texto fixo no lugar (ADR-0024).
+      Se a pergunta for ampla (lista, resumo, comparação), ou se os trechos não responderem, uma segunda busca traz inteiro o documento que mais casou com ela, com o mesmo filtro e dentro dos limites do ADR-0026. Se nem o documento inteiro responder à pergunta ampla, o modelo tenta ainda só com os trechos da primeira busca.
+   5. Se nenhum trecho passar do score mínimo, ou se o modelo disser no passo 7 que nem com o documento inteiro há resposta, pede ao modelo o tipo da pergunta (ADR-0023). Geral ou conversa: o modelo responde com o que sabe, com a conversa recente mascarada, sem fontes. Sobre a empresa, ou se a classificação falhar: o modelo explica o assunto em termos gerais e indica o RH, sem ver os trechos. Antes de mostrar, o `ai-core` confere a explicação: se ela trouxer número, data, lei, nome próprio ou afirmação sobre a empresa, sai um texto fixo no lugar (ADR-0024).
    6. Monta o prompt: responder apenas com base no contexto, citar as fontes e dizer que não sabe quando o contexto não for suficiente. O assunto da conversa, se houver, vai numa linha própria antes da pergunta.
    7. Chama o modelo via LiteLLM com streaming, com a chave do perfil e temperatura 0 (ADR-0022). Se os trechos não respondem, o modelo escreve só um sinal, que o `ai-core` não mostra. Na pergunta na negativa ("não tem…?"), ele lê a resposta inteira antes de mostrar, para achar o "não sei" (ADR-0024). As citações são renumeradas na ordem em que aparecem, e as que apontam para uma fonte inexistente saem do texto (ADR-0025).
    8. Grava a resposta no cache e a auditoria da requisição.
@@ -177,7 +178,7 @@ Evento final do stream:
 {
   "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
   "model": "ollama/llama3.1",
-  "promptVersion": "rag-v4",
+  "promptVersion": "rag-v5",
   "usage": { "inputTokens": 1240, "outputTokens": 210 },
   "sources": [
     {
@@ -190,6 +191,7 @@ Evento final do stream:
   ],
   "answeredWithoutModel": false,
   "servedFromCache": false,
+  "incomplete": false,
   "subject": null,
   "origin": "documents"
 }
@@ -197,7 +199,9 @@ Evento final do stream:
 
 `sources` traz só os trechos que a resposta citou, na ordem dos números do texto: o primeiro é o `[1]`. Se ela não citou nenhum, vai o trecho mais parecido com ela (ADR-0025).
 
-`subject` é o assunto tirado da conversa para entender a pergunta (`"auxílio-creche"`), ou `null` se ela foi usada como veio. `usage` e `answeredWithoutModel` falam só da resposta mostrada (com o texto fixo, `answeredWithoutModel` é `true`, `model` vem vazio e `usage`, zerado); as chamadas que acham o assunto e o tipo da pergunta, e a tentativa de responder pelos documentos, não entram neles.
+`incomplete` é `true` quando a pergunta pedia o documento inteiro e um limite da pesquisa, ou uma falha na segunda busca, o cortou, mesmo quando a resposta é "não encontrei"; a tela avisa que a resposta pode estar incompleta (ADR-0026).
+
+`subject` é o assunto tirado da conversa para entender a pergunta (`"auxílio-creche"`), ou `null` se ela foi usada como veio. `usage` e `answeredWithoutModel` falam só da resposta mostrada (com o texto fixo, `answeredWithoutModel` é `true`, `model` vem vazio e `usage`, zerado); as chamadas que acham o assunto, o tipo e o alcance da pergunta, e a tentativa de responder pelos documentos, não entram neles.
 
 `origin` diz de onde veio a resposta (ADR-0023), e a tela o mostra ao usuário:
 
@@ -312,6 +316,8 @@ Tabela `retrieval_audit`:
 - `eval/answers.jsonl`: perguntas com a resposta esperada, para contar as respostas que contradizem o documento (ADR-0021, ADR-0022). `subject` é o assunto da conversa; `right` e `wrong` são expressões regulares sobre a resposta em minúsculas e sem acentos. `split` funciona como nas conversas.
 - `eval/kinds.jsonl`: mensagens da empresa (`company`), gerais (`general`) e de conversa (`conversation`), para medir como o chat as distingue (ADR-0023). `person: true` marca as perguntas sobre pessoas, em que o erro é mais grave. `split` funciona como nas conversas.
 - `eval/unanswered.jsonl`: perguntas sobre a empresa sem resposta nos documentos (ADR-0024). `kind: near` tem um trecho parecido que não responde. `split: check2` é uma segunda parte reservada, também em `eval/answers.jsonl`.
+- `eval/lists.jsonl`: perguntas que precisam de vários trechos (ADR-0026). `kind` é lista, comparação ou junção de dois assuntos; `expected_items` traz uma expressão regular por item esperado, e `wrong`, a do que não pode aparecer. `split` funciona como nas conversas.
+- `eval/breadth.jsonl`: perguntas amplas (`broad: true`) e simples, para medir como o chat as distingue (ADR-0026).
 - `eval/cache_pairs.jsonl`: pares de perguntas com o resultado esperado no cache.
 
 ```json

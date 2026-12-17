@@ -13,6 +13,7 @@ import java.util.Objects;
  * @param instrucoesComSinal prompt de sistema nas outras perguntas com contexto: pede {@code SEM_RESPOSTA} quando ele
  *     não responde (ADR-0024)
  * @param instrucoesSemBase prompt de sistema da pergunta sobre a empresa que os documentos não respondem (ADR-0024)
+ * @param limites até onde ir quando os primeiros trechos não bastam (ADR-0026)
  */
 public record ParametrosDoRag(
         int topK,
@@ -21,11 +22,15 @@ public record ParametrosDoRag(
         String instrucoes,
         String instrucoesGerais,
         String instrucoesComSinal,
-        String instrucoesSemBase) {
+        String instrucoesSemBase,
+        LimitesDaPesquisa limites) {
 
     public ParametrosDoRag {
         if (topK < 1) {
             throw new IllegalArgumentException("topK deve ser ao menos 1");
+        }
+        if (limites.trechos() < topK) {
+            throw new IllegalArgumentException("o limite de trechos não pode ser menor que topK");
         }
         Objects.requireNonNull(versaoDoPrompt, "versaoDoPrompt");
         Objects.requireNonNull(instrucoes, "instrucoes");
